@@ -27,6 +27,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Until a Play signing key exists, sign with the debug key so the optimised build
+            // installs over the debug one and keeps the user's data.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -63,6 +66,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.splashscreen)
+    // Applies the bundled Compose/AndroidX baseline profiles on install, even for sideloaded APKs.
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

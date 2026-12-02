@@ -54,6 +54,7 @@ class AppViewModel @Inject constructor(
     val catalog: StateFlow<Catalog?> = catalogRepo.catalog
     val catalogStatus: StateFlow<CatalogStatus> = catalogRepo.status
     val playerState: StateFlow<PlayerState> = player.state
+    val playbackPosition: StateFlow<app.rehla.playback.PlaybackPosition> = player.position
     val downloads: StateFlow<Map<String, DownloadEntity>> =
         downloadsRepo.byKey.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val favoriteReciters: StateFlow<Set<String>> =

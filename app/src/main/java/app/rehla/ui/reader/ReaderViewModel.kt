@@ -76,11 +76,16 @@ class ReaderViewModel @Inject constructor(
             if (t != null) emit(t to timings.timings(t.recordingId, surah))
         } }
 
-    val state: StateFlow<ReaderState?> = combine(verses, readerSettings, currentTimings, player.state) { v, s, (track, tm), p ->
+    /** The verse being recited; changes once per verse, not on every position tick. */
+    private val activeVerse = combine(currentTimings, player.position) { (track, tm), p ->
+        if (track != null && tm != null) tm.verseAt(p.positionMs) else null
+    }.distinctUntilChanged()
+
+    val state: StateFlow<ReaderState?> = combine(verses, readerSettings, currentTimings, activeVerse) { v, s, (track, tm), active ->
         ReaderState(
             surah = surah, verses = v, settings = s,
             playingHere = track,
-            activeVerse = if (track != null && tm != null) tm.verseAt(p.positionMs) else null,
+            activeVerse = active,
             hasTimings = tm != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

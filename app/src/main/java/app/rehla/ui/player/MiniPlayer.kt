@@ -101,8 +101,16 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
             // Progress hairline along the bottom edge.
             Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp).fillMaxWidth().height(2.dp)
                 .clip(RoundedCornerShape(1.dp)).background(Rehla.colors.hairline))
-            Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp).fillMaxWidth(state.progress).height(2.dp)
-                .clip(RoundedCornerShape(1.dp)).background(MaterialTheme.colorScheme.onSurface))
+            MiniProgress(Modifier.align(Alignment.BottomStart))
         }
     }
+}
+
+/** Isolated so only this bar recomposes on position ticks. */
+@Composable
+private fun MiniProgress(modifier: Modifier) {
+    val app = LocalApp.current
+    val pos by app.playbackPosition.collectAsState()
+    Box(modifier.padding(horizontal = 10.dp).fillMaxWidth(pos.progress).height(2.dp)
+        .clip(RoundedCornerShape(1.dp)).background(MaterialTheme.colorScheme.onSurface))
 }

@@ -197,7 +197,7 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                 }
 
                 Spacer(Modifier.height(Space.s))
-                Timeline(state.positionMs, state.durationMs, state.bufferedMs, onSeek = { c.seekTo(it) })
+                LiveTimeline(onSeek = { c.seekTo(it) })
 
                 // Transport: seek and skip flank a single primary action.
                 Row(Modifier.fillMaxWidth().padding(vertical = Space.xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -294,4 +294,12 @@ private fun Timeline(positionMs: Long, durationMs: Long, bufferedMs: Long, onSee
                 style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary)
         }
     }
+}
+
+/** Reads the position flow itself, so the rest of the player doesn't recompose four times a second. */
+@Composable
+private fun LiveTimeline(onSeek: (Long) -> Unit) {
+    val app = LocalApp.current
+    val pos by app.playbackPosition.collectAsState()
+    Timeline(pos.positionMs, pos.durationMs, pos.bufferedMs, onSeek)
 }

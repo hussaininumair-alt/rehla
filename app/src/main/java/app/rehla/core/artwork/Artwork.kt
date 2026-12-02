@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -113,16 +115,32 @@ private fun grainPoints(size: Size, seed: Int, density: Float = 0.0035f): List<O
     return List(n) { Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height) }
 }
 
-private fun Modifier.artBase(tone: Duotone, seed: Int, angle: Float = 0.6f): Modifier = clipToBounds().drawWithCache {
+/**
+ * Draws background, [pattern], vignette and grain once per size into a bitmap, then just blits it.
+ * Artwork appears in long scrolling lists, so re-running the geometry every frame is not an option.
+ */
+@Composable
+private fun Modifier.artBase(tone: Duotone, seed: Int, angle: Float = 0.6f, key: Any? = null, pattern: DrawScope.() -> Unit = {}): Modifier {
+    // Remembered so the cached bitmap survives recomposition; keys are everything that changes the picture.
+    val m = androidx.compose.runtime.remember(tone, seed, angle, key) { Modifier.artBaseUncached(tone, seed, angle, pattern) }
+    return this.then(m)
+}
+
+private fun Modifier.artBaseUncached(tone: Duotone, seed: Int, angle: Float, pattern: DrawScope.() -> Unit): Modifier = clipToBounds().drawWithCache {
+    val w = size.width.toInt().coerceAtLeast(1); val h = size.height.toInt().coerceAtLeast(1)
+    val image = ImageBitmap(w, h)
     val bg = Brush.linearGradient(listOf(tone.mid, tone.deep), start = Offset(0f, 0f), end = Offset(size.width * angle + size.width * 0.4f, size.height))
-    val grain = grainPoints(size, seed)
     val vignette = Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)),
         center = Offset(size.width * 0.5f, size.height * 0.45f), radius = maxOf(size.width, size.height) * 0.85f)
-    onDrawWithContent {
+    CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(image), size) {
         drawRect(bg)
-        drawContent()
+        pattern()
         drawRect(vignette)
-        drawPoints(grain, PointMode.Points, Color.White.copy(alpha = 0.06f), strokeWidth = 1.2f, cap = StrokeCap.Round)
+        drawPoints(grainPoints(size, seed, 0.002f), PointMode.Points, Color.White.copy(alpha = 0.06f), strokeWidth = 1.2f, cap = StrokeCap.Round)
+    }
+    onDrawWithContent {
+        drawImage(image)
+        drawContent()
     }
 }
 
@@ -139,8 +157,7 @@ fun SurahArt(
     shape: Shape? = null, content: @Composable BoxScope.() -> Unit = {},
 ) {
     val tone = ArtPalette.of(surahId)
-    Box(modifier.let { if (shape != null) it.clip(shape) else it }.artBase(tone, surahId)) {
-        Canvas(Modifier.fillMaxSize()) {
+    Box(modifier.let { if (shape != null) it.clip(shape) else it }.artBase(tone, surahId, key = makki) {
             val w = 0.8.dp.toPx()
             if (makki) {
                 val cell = size.minDimension * (0.42f + (surahId % 5) * 0.05f)
@@ -150,7 +167,7 @@ fun SurahArt(
                 arcade(n, size.height * 1.02f, size.height * 0.78f, tone.line.copy(alpha = 0.24f), false, w)
                 arcade(n + 2, size.height * 1.02f, size.height * 0.46f, tone.line.copy(alpha = 0.14f), false, w)
             }
-        }
+            }) {
         if (name != null) {
             Text(name, style = TextStyle(fontFamily = AmiriQuran, fontSize = nameSize.sp, lineHeight = (nameSize * 1.7f).sp, textAlign = TextAlign.Center),
                 color = tone.ink, maxLines = 1, modifier = Modifier.align(Alignment.Center))
@@ -163,8 +180,7 @@ fun SurahArt(
 @Composable
 fun ReciterArt(seed: Int, initial: String, modifier: Modifier = Modifier, initialSize: Int = 56, content: @Composable BoxScope.() -> Unit = {}) {
     val tone = ArtPalette.of(seed)
-    Box(modifier.artBase(tone, seed, angle = 0.2f)) {
-        Canvas(Modifier.fillMaxSize()) {
+    Box(modifier.artBase(tone, seed, angle = 0.2f) {
             val w = 1.dp.toPx()
             // Vertical rhythm of fine stripes behind the frame.
             val step = size.width / 18
@@ -175,7 +191,7 @@ fun ReciterArt(seed: Int, initial: String, modifier: Modifier = Modifier, initia
                 val p = pointedArch(cx - fw / 2 + inset, cx + fw / 2 - inset, size.height * 1.02f, size.height * 0.48f + inset * 0.4f, size.height * 0.14f + inset * 1.3f)
                 drawPath(p, tone.line.copy(alpha = if (k == 0) 0.55f else 0.22f - k * 0.04f), style = Stroke(w))
             }
-        }
+            }) {
         Text(initial, style = TextStyle(fontFamily = AmiriQuran, fontSize = initialSize.sp, lineHeight = (initialSize * 1.2f).sp),
             color = tone.ink,
             // Optically centred inside the arch, which sits low in the frame.
@@ -190,8 +206,7 @@ enum class CollectionMotif { Arcade, Grooves, Ribbons, Ruled, Juz, Interlace, St
 @Composable
 fun CollectionArt(motif: CollectionMotif, seed: Int, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
     val tone = ArtPalette.of(seed)
-    Box(modifier.artBase(tone, seed * 31 + motif.ordinal)) {
-        Canvas(Modifier.fillMaxSize()) {
+    Box(modifier.artBase(tone, seed * 31 + motif.ordinal) {
             val w = 1.dp.toPx()
             val line = tone.line
             when (motif) {
@@ -262,7 +277,7 @@ fun CollectionArt(motif: CollectionMotif, seed: Int, modifier: Modifier = Modifi
                     }
                 }
             }
-        }
+            }) {
         content()
     }
 }
@@ -290,8 +305,7 @@ fun PlaylistArt(surahs: List<Pair<Int, Boolean>>, seed: Int, modifier: Modifier 
 @Composable
 fun ReadAlongArt(seed: Int, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
     val tone = ArtPalette.of(seed)
-    Box(modifier.artBase(tone, seed)) {
-        Canvas(Modifier.fillMaxSize()) {
+    Box(modifier.artBase(tone, seed) {
             val left = size.width * 0.44f; val right = size.width * 0.9f; val gap = size.height / 8
             clipRect(left, 0f, right, size.height) {
                 for (i in 1..7) {
@@ -302,7 +316,7 @@ fun ReadAlongArt(seed: Int, modifier: Modifier = Modifier, content: @Composable 
                     drawLine(tone.ink.copy(alpha = if (i == 3) 0.85f else 0.25f), Offset(l, y), Offset(right, y), gap * 0.12f, cap = StrokeCap.Round)
                 }
             }
-        }
+            }) {
         content()
     }
 }

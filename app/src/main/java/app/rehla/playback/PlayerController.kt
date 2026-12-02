@@ -39,6 +39,12 @@ enum class RepeatMode { Off, All, One }
 @Immutable
 data class QueueEntry(val key: String, val track: Track)
 
+/** Live playback position, published separately so screens that don't show progress never recompose for it. */
+@Immutable
+data class PlaybackPosition(val positionMs: Long = 0L, val bufferedMs: Long = 0L, val durationMs: Long = 0L) {
+    val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+}
+
 @Immutable
 data class PlayerState(
     val connected: Boolean = false,
@@ -77,7 +83,11 @@ class PlayerController @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerState())
+    /** Changes only on meaningful events (track, play/pause, queue, modes), never on position ticks. */
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+    private val _position = MutableStateFlow(PlaybackPosition())
+    /** Ticks four times a second while playing. Collect only where progress is drawn. */
+    val position: StateFlow<PlaybackPosition> = _position.asStateFlow()
     private val _errors = MutableSharedFlow<PlayerError>(extraBufferCapacity = 4)
     val errors: SharedFlow<PlayerError> = _errors.asSharedFlow()
 
@@ -155,6 +165,7 @@ class PlayerController @Inject constructor(
             sleepAt = sleepAt,
             sleepAtEndOfSurah = sleepEndOfItem,
         )
+        _position.value = PlaybackPosition(p.currentPosition.coerceAtLeast(0), p.bufferedPosition.coerceAtLeast(0), duration)
         if (p.isPlaying) startTicker(p) else ticker?.cancel()
     }
 
@@ -163,7 +174,8 @@ class PlayerController @Inject constructor(
         ticker = scope.launch {
             while (isActive) {
                 delay(250)
-                _state.update { it.copy(positionMs = p.currentPosition.coerceAtLeast(0), bufferedMs = p.bufferedPosition.coerceAtLeast(0)) }
+                _position.value = PlaybackPosition(p.currentPosition.coerceAtLeast(0), p.bufferedPosition.coerceAtLeast(0),
+                    p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L)
             }
         }
     }
@@ -222,7 +234,7 @@ class PlayerController @Inject constructor(
     fun next() = launchWith { it.seekToNextMediaItem() }
     /** Restarts the current Surah if more than 3 s in, otherwise goes to the previous one. */
     fun previous() = launchWith { it.seekToPrevious() }
-    fun seekTo(ms: Long) = launchWith { it.seekTo(ms); _state.update { s -> s.copy(positionMs = ms) } }
+    fun seekTo(ms: Long) = launchWith { it.seekTo(ms); _position.update { p -> p.copy(positionMs = ms) } }
     fun seekBack() = launchWith { it.seekBack() }
     fun seekForward() = launchWith { it.seekForward() }
     fun skipTo(index: Int) = launchWith { it.seekToDefaultPosition(index); it.play() }

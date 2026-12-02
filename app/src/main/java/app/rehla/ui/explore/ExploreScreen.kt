@@ -213,7 +213,7 @@ fun ExploreScreen(
                             catalog == null || (reciters.isEmpty() && status is CatalogStatus.Refreshing) -> PlaceholderList()
                             reciters.isEmpty() -> ErrorState(stringResource(R.string.catalog_unavailable_body), onRetry = { app.refreshCatalog() })
                             else -> {
-                                val filtered = reciters
+                                val filtered = remember(reciters, style, riwayah, sort, arabic) { reciters
                                     .filter { r -> style == null || style in r.styles }
                                     .filter { r -> riwayah == null || riwayah in r.riwayat }
                                     .let { l ->
@@ -221,7 +221,7 @@ fun ExploreScreen(
                                             ReciterSort.Alphabetical -> if (arabic) l.sortedBy { it.nameAr.ifBlank { it.nameEn } } else l
                                             ReciterSort.MostRecordings -> l.sortedByDescending { r -> r.recordings.sumOf { it.surahs.size } }
                                         }
-                                    }
+                                    } }
                                 ReciterFilters(
                                     style, { style = it }, riwayah, { riwayah = it }, riwayat, sort, { sort = it }, filtered.size,
                                 )
@@ -377,8 +377,9 @@ private fun BrowseView(
         if (reciters.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.home_collections)) }
             item {
+                val collections = remember(reciters) { visibleCollections(reciters) }
                 LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    items(visibleCollections(reciters)) { c -> CollectionCard(c, reciters) { onOpenCollection(c) } }
+                    items(collections) { c -> CollectionCard(c, reciters) { onOpenCollection(c) } }
                 }
             }
         }

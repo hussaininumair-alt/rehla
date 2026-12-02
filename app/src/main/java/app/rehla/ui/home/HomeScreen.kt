@@ -153,7 +153,9 @@ fun HomeScreen(
     val reciters = catalog?.reciters.orEmpty()
     val favorites = favIds.mapNotNull { catalog?.byId?.get(it) }
     val featured = remember(reciters) { Curation.match(reciters, Curation.featured) }
+    val collections = remember(reciters) { visibleCollections(reciters) }
     val day = LocalDate.now().dayOfYear
+    val recommended = remember(featured, recent, day) { recommendations(featured, recent, day) }
 
     LazyColumn(contentPadding = contentPadding) {
         item(key = "header") {
@@ -222,12 +224,11 @@ fun HomeScreen(
                     }
                     item(key = "collections") {
                         LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                            items(visibleCollections(reciters)) { c -> CollectionCard(c, reciters) { onOpenCollection(c) } }
+                            items(collections) { c -> CollectionCard(c, reciters) { onOpenCollection(c) } }
                         }
                     }
                 }
 
-                val recommended = recommendations(featured, recent, day)
                 if (recommended.isNotEmpty()) {
                     item(key = "rec-h") { SectionHeader(stringResource(R.string.home_recommended)) }
                     item(key = "rec") { CompactRowGrid(recommended, { i -> app.play(recommended, i) }, { sheetFor = it }) }
@@ -262,7 +263,7 @@ fun HomeScreen(
                 items(reciters, key = { "r${it.id}" }) { r -> ReciterListRow(r) { onOpenReciter(r.id) } }
             }
 
-            HomeCategory.Collections -> items(visibleCollections(reciters) + Collection.Featured, key = { "c${it.name}" }) { c ->
+            HomeCategory.Collections -> items(collections + Collection.Featured, key = { "c${it.name}" }) { c ->
                 CollectionWideCard(c, reciters) { onOpenCollection(c) }
             }
 
@@ -321,7 +322,8 @@ private fun featuredItems(featured: List<Reciter>, favIds: Set<String>, favSurah
     pool.getOrNull(day % pool.size.coerceAtLeast(1))?.let { r ->
         out += Featured.ReciterSpot(r, r.name(arabic), recordingLabel(r.recordings.first()), stringResource(R.string.featured_reciter_meta), r.id in favIds)
     }
-    val imams = Collection.Haramain.reciters(LocalApp.current.catalog.collectAsState().value?.reciters.orEmpty())
+    val allReciters = LocalApp.current.catalog.collectAsState().value?.reciters.orEmpty()
+    val imams = remember(allReciters) { Collection.Haramain.reciters(allReciters) }
     if (imams.size >= 3) {
         out += Featured.Imams(imams, stringResource(R.string.collection_haramain), pluralStringResource(R.plurals.reciters, imams.size, imams.size),
             stringResource(R.string.featured_collection_meta))
@@ -438,7 +440,7 @@ fun collectionMotif(c: Collection) = when (c) {
 /** Square collection cover with title and count beneath, like an album. */
 @Composable
 fun CollectionCard(c: Collection, reciters: List<Reciter>, onClick: () -> Unit) {
-    val count = if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size
+    val count = remember(c, reciters) { if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size }
     Column(Modifier.width(140.dp).clip(Radius.s).pressable(onClick = onClick)) {
         CollectionArt(collectionMotif(c), c.ordinal + 1, Modifier.size(140.dp).clip(Radius.s))
         Spacer(Modifier.height(Space.xs))
@@ -452,7 +454,7 @@ fun CollectionCard(c: Collection, reciters: List<Reciter>, onClick: () -> Unit) 
 
 @Composable
 private fun CollectionWideCard(c: Collection, reciters: List<Reciter>, onClick: () -> Unit) {
-    val count = if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size
+    val count = remember(c, reciters) { if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = 6.dp).clip(Radius.m)
             .pressable(onClick = onClick),
@@ -480,58 +482,6 @@ private fun PlaylistCard(name: String, seed: Int, onClick: () -> Unit) {
         PlaylistArt(items.map { id -> id to (app.surahs.get(id)?.revelation == Revelation.Makkah) }, seed, Modifier.size(132.dp).clip(Radius.s))
         Spacer(Modifier.height(Space.xs))
         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun ContinueCard(track: Track, positionMs: Long, durationMs: Long, playing: Boolean, onPlay: () -> Unit, onOpen: () -> Unit) {
-    val app = LocalApp.current
-    val catalog by app.catalog.collectAsState()
-    val surah = app.surahs.get(track.surahId) ?: return
-    val rec = catalog?.recordings?.get(track.recordingId) ?: return
-    val reciter = catalog?.byId?.get(rec.reciterId)
-    val arabic = isArabicUi()
-    val haptic = rememberHaptics()
-    Surface(
-        shape = MaterialTheme.shapes.large, color = Rehla.colors.playerSurface,
-        modifier = Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.gutter, bottom = Space.s)
-            .clip(MaterialTheme.shapes.large).pressable(onClick = onOpen),
-    ) {
-        Column(Modifier.padding(horizontal = Space.l, vertical = Space.m)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (arabic) surah.nameArabic else surah.nameSimple, style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        reciter?.name(arabic).orEmpty(), style = MaterialTheme.typography.bodyMedium,
-                        color = Rehla.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(surah.nameArabic, fontFamily = AmiriQuran, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
-            }
-            Spacer(Modifier.height(Space.m))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(onClick = { haptic(HapticFeedbackType.ContextClick); onPlay() }, shape = CircleShape, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        PlayPauseIcon(playing, stringResource(if (playing) R.string.cd_pause else R.string.cd_resume),
-                            MaterialTheme.colorScheme.surface, 24.dp)
-                    }
-                }
-                Spacer(Modifier.width(Space.m))
-                Column(Modifier.weight(1f)) {
-                    LinearProgressIndicator(
-                        progress = { if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
-                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-                        color = MaterialTheme.colorScheme.primary, trackColor = Rehla.colors.hairline, drawStopIndicator = {},
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (durationMs > 0) stringResource(R.string.time_left, formatDuration(durationMs - positionMs))
-                        else formatDuration(positionMs),
-                        style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary,
-                    )
-                }
-            }
-        }
     }
 }
 
