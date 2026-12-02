@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -58,6 +59,7 @@ import app.rehla.ui.common.DownloadButton
 import app.rehla.ui.common.EmptyState
 import app.rehla.ui.common.PlaceholderList
 import app.rehla.ui.common.PrimaryButton
+import app.rehla.ui.common.SecondaryButton
 import app.rehla.ui.common.ReciterAvatar
 import app.rehla.ui.common.SectionHeader
 import app.rehla.ui.common.TrackActionsSheet
@@ -68,6 +70,7 @@ import app.rehla.ui.common.recordingLabel
 @Composable
 fun SurahScreen(
     id: Int, contentPadding: PaddingValues, onBack: () -> Unit, onOpenReciter: (String) -> Unit,
+    onRead: (Int) -> Unit = {},
 ) {
     val app = LocalApp.current
     val surah = app.surahs.get(id) ?: return
@@ -114,7 +117,10 @@ fun SurahScreen(
                     Spacer(Modifier.height(Space.l))
                     if (preferred != null) {
                         val reciter = catalog?.byId?.get(preferred.reciterId)
-                        PrimaryButton(stringResource(R.string.action_play), onClick = { app.play(listOf(Track(preferred.id, id))) }, icon = Icons.Rounded.PlayArrow)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                            PrimaryButton(stringResource(R.string.action_play), onClick = { app.play(listOf(Track(preferred.id, id))) }, icon = Icons.Rounded.PlayArrow)
+                            SecondaryButton(stringResource(R.string.action_read), { onRead(id) }, icon = Icons.AutoMirrored.Rounded.MenuBook)
+                        }
                         Spacer(Modifier.height(Space.xs))
                         Text(reciter?.name(arabic).orEmpty(), style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary)
                     }

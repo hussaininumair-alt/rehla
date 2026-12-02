@@ -19,3 +19,4 @@ import kotlinx.serialization.Serializable
 @Serializable object LocationRoute
 @Serializable data class DocumentRoute(val doc: String)
 @Serializable object ReciterPickerRoute
+@Serializable data class ReaderRoute(val surah: Int, val verse: Int = 0)

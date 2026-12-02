@@ -121,7 +121,7 @@ abstract class ScreenshotBase {
         ))
     }
 
-    protected fun shot(name: String, theme: ThemeMode = ThemeMode.Dark, arabic: Boolean = false, advanceMs: Long = 1_500, content: @Composable () -> Unit) {
+    protected fun shot(name: String, theme: ThemeMode = ThemeMode.Dark, arabic: Boolean = false, advanceMs: Long = 1_500, ready: () -> Boolean = { true }, content: @Composable () -> Unit) {
         compose.setContent {
             RehlaTheme(themeMode = theme, arabicUi = arabic) {
                 CompositionLocalProvider(LocalApp provides vm) {
@@ -129,6 +129,7 @@ abstract class ScreenshotBase {
                 }
             }
         }
+        compose.waitUntil(15_000) { ready() }
         compose.mainClock.advanceTimeBy(advanceMs)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("../screenshots/$name.png")

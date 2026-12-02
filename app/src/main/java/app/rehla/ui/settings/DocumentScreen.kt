@@ -28,7 +28,7 @@ fun DocumentScreen(doc: String, contentPadding: PaddingValues, onBack: () -> Uni
             R.string.terms_h1 to R.string.terms_b1, R.string.terms_h2 to R.string.terms_b2, R.string.terms_h3 to R.string.terms_b3,
         )
         else -> R.string.credits to listOf(
-            R.string.credits_h1 to R.string.credits_b1, R.string.credits_h2 to R.string.credits_b2,
+            R.string.credits_h1 to R.string.credits_b1, R.string.credits_h6 to R.string.credits_b6, R.string.credits_h2 to R.string.credits_b2,
             R.string.credits_h3 to R.string.credits_b3, R.string.credits_h4 to R.string.credits_b4,
             R.string.credits_h5 to R.string.credits_b5,
         )

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BedtimeOff
@@ -89,7 +90,7 @@ import app.rehla.ui.common.recordingLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit) {
+fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onReadAlong: (Int) -> Unit = {}) {
     val app = LocalApp.current
     val state by app.playerState.collectAsState()
     val catalog by app.catalog.collectAsState()
@@ -130,6 +131,7 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit) {
                         Text(rec?.let { recordingLabel(it) }.orEmpty(), style = MaterialTheme.typography.labelMedium,
                             color = Rehla.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    IconButton(onClick = { onReadAlong(surah.id) }) { Icon(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.read_along)) }
                     IconButton(onClick = { showMore = true }) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.cd_more)) }
                 }
 

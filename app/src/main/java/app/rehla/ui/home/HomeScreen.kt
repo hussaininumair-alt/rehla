@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -82,6 +83,7 @@ fun HomeScreen(
     onOpenCollection: (Collection) -> Unit,
     onOpenPrayer: () -> Unit,
     onOpenExplore: () -> Unit,
+    onOpenReader: (Int, Int) -> Unit = { _, _ -> },
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val app = LocalApp.current
@@ -92,6 +94,7 @@ fun HomeScreen(
     val last by vm.lastProgress.collectAsState()
     val recent by vm.recent.collectAsState()
     val next by vm.nextPrayer.collectAsState()
+    val settings by app.settings.collectAsState()
     val arabic = isArabicUi()
     var sheetFor by remember { mutableStateOf<Track?>(null) }
 
@@ -118,6 +121,9 @@ fun HomeScreen(
             }
         }
 
+        settings?.reader?.lastSurah?.let { s ->
+            item(key = "reading") { ContinueReading(s, settings!!.reader.lastVerse) { onOpenReader(s, settings!!.reader.lastVerse) } }
+        }
         item(key = "daily") {
             DailySuggestion(hasContinue = cont != null, onOpenSurah = onOpenSurah, onPlaySurah = { app.playSurah(it) },
                 featured = featured, favorites = favIds, onOpenReciter = onOpenReciter, onExplore = onOpenExplore)
@@ -243,6 +249,27 @@ private fun ContinueCard(track: Track, positionMs: Long, durationMs: Long, playi
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ContinueReading(surahId: Int, verse: Int, onClick: () -> Unit) {
+    val app = LocalApp.current
+    val surah = app.surahs.get(surahId) ?: return
+    val arabic = isArabicUi()
+    Surface(
+        onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.gutter, bottom = Space.s),
+    ) {
+        Row(Modifier.padding(horizontal = Space.m, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = Rehla.colors.accentGold)
+            Spacer(Modifier.width(Space.m))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_continue_reading), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textTertiary)
+                Text(stringResource(R.string.surah_verse, if (arabic) surah.nameArabic else surah.nameSimple, verse), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(surah.nameArabic, fontFamily = AmiriQuran, fontSize = 22.sp, color = Rehla.colors.textSecondary)
         }
     }
 }

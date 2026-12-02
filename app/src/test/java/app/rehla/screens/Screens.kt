@@ -21,6 +21,7 @@ import app.rehla.prayer.LocationRepository
 import app.rehla.prayer.PrayerNotificationScheduler
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
+import kotlinx.coroutines.launch
 import org.robolectric.annotation.Config
 
 class Screens : ScreenshotBase() {
@@ -71,4 +72,24 @@ class Screens : ScreenshotBase() {
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun playerSmallPhone() { playing(); shot("13_player_small") { PlayerScreen({}, {}) } }
+
+    private fun readerVm(surah: Int, translations: List<Int>) = run {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        kotlinx.coroutines.runBlocking { settings.setTranslations(translations) }
+        val quran = app.rehla.quran.QuranRepository(ctx, app.rehla.data.repo.SurahRepository(ctx, app.rehla.Fixtures.json), okhttp3.OkHttpClient(), app.rehla.Fixtures.json)
+        val timings = app.rehla.quran.VerseTimingRepository(ctx, okhttp3.OkHttpClient(), app.rehla.Fixtures.json, vm.catalogRepo)
+        app.rehla.ui.reader.ReaderViewModel(androidx.lifecycle.SavedStateHandle(mapOf("surah" to surah, "verse" to 0)), quran, timings, settings, player).also { rv ->
+            // Keep a subscriber so the shared state is loaded before composing (the pulsing placeholder never lets the test clock idle).
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { rv.state.collect {} }
+            val end = System.currentTimeMillis() + 10_000
+            while (rv.state.value == null && System.currentTimeMillis() < end) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(25) }
+        }
+    }
+
+    @Test fun reader() = readerVm(18, listOf(20)).let { rv -> shot("14_reader_kahf", advanceMs = 2_000) { app.rehla.ui.reader.ReaderScreen(pad, {}, rv) } }
+
+    @Test fun readerUrdu() = readerVm(1, listOf(20, 234)).let { rv -> shot("15_reader_urdu", advanceMs = 2_000) { app.rehla.ui.reader.ReaderScreen(pad, {}, rv) } }
+
+    @Config(qualifiers = "ar-w411dp-h891dp-xxhdpi")
+    @Test fun readerArabic() = readerVm(112, emptyList()).let { rv -> shot("16_reader_arabic", arabic = true, advanceMs = 2_000) { app.rehla.ui.reader.ReaderScreen(pad, {}, rv) } }
 }

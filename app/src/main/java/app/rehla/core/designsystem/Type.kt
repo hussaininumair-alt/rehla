@@ -25,6 +25,9 @@ val NotoSansArabic = FontFamily(
     Font(R.font.noto_sans_arabic_700, FontWeight.Bold),
 )
 
+/** Urdu translations: Nastaliq is the script form Urdu readers expect. */
+val NotoNastaliqUrdu = FontFamily(Font(R.font.noto_nastaliq_urdu, FontWeight.Normal))
+
 /** Used only for Quranic text and Surah names. */
 val AmiriQuran = FontFamily(Font(R.font.amiri_quran, FontWeight.Normal))
 

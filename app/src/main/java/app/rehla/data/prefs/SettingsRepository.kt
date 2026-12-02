@@ -54,6 +54,16 @@ data class PrayerSettings(
     val notify: Set<PrayerName>,
 )
 
+data class ReaderSettings(
+    /** Arabic text size in sp. */
+    val arabicSize: Float,
+    /** Translation edition ids to show under each verse, in display order. */
+    val translations: List<Int>,
+    val followAudio: Boolean,
+    val lastSurah: Int?,
+    val lastVerse: Int,
+)
+
 data class Settings(
     val onboardingDone: Boolean,
     val language: String,            // "" = follow system, otherwise a BCP-47 tag
@@ -66,6 +76,7 @@ data class Settings(
     val autoDownloadFavorites: Boolean,
     val catalogRefreshedAt: Long,
     val prayer: PrayerSettings,
+    val reader: ReaderSettings,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -98,6 +109,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val use24h = booleanPreferencesKey("use_24h")
         val hijriOffset = intPreferencesKey("hijri_offset")
         val notify = stringSetPreferencesKey("notify")
+        val arabicSize = floatPreferencesKey("reader_arabic_size")
+        val translations = stringPreferencesKey("reader_translations")
+        val follow = booleanPreferencesKey("reader_follow")
+        val lastSurah = intPreferencesKey("reader_last_surah")
+        val lastVerse = intPreferencesKey("reader_last_verse")
     }
 
     val settings: Flow<Settings> = store.data
@@ -142,8 +158,25 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 notify = this[K.notify]?.mapNotNull { n -> PrayerName.entries.firstOrNull { it.name == n } }?.toSet()
                     ?: emptySet(),
             ),
+            reader = ReaderSettings(
+                arabicSize = this[K.arabicSize] ?: 28f,
+                translations = this[K.translations]?.split(',')?.mapNotNull { it.toIntOrNull() }
+                    ?: defaultTranslations(),
+                followAudio = this[K.follow] ?: true,
+                lastSurah = this[K.lastSurah],
+                lastVerse = this[K.lastVerse] ?: 1,
+            ),
         )
     }
+
+    /** Saheeh International by default; Jalandhari's Urdu when the device is set to Urdu. */
+    private fun defaultTranslations(): List<Int> =
+        if (java.util.Locale.getDefault().language == "ur") listOf(234) else listOf(20)
+
+    suspend fun setArabicSize(sp: Float) = store.edit { it[K.arabicSize] = sp.coerceIn(20f, 44f) }
+    suspend fun setTranslations(ids: List<Int>) = store.edit { it[K.translations] = ids.joinToString(",") }
+    suspend fun setFollowAudio(v: Boolean) = store.edit { it[K.follow] = v }
+    suspend fun setLastRead(surah: Int, verse: Int) = store.edit { it[K.lastSurah] = surah; it[K.lastVerse] = verse }
 
     suspend fun setOnboardingDone() = store.edit { it[K.onboarding] = true }
     suspend fun setLanguage(tag: String) = store.edit { it[K.language] = tag }

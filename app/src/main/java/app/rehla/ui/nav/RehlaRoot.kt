@@ -80,6 +80,7 @@ import app.rehla.ui.prayer.LocationScreen
 import app.rehla.ui.prayer.PrayerScreen
 import app.rehla.ui.prayer.PrayerSettingsScreen
 import app.rehla.ui.reciters.ReciterScreen
+import app.rehla.ui.reader.ReaderScreen
 import app.rehla.ui.settings.DocumentScreen
 import app.rehla.ui.settings.ReciterPickerScreen
 import app.rehla.ui.settings.SettingsScreen
@@ -135,7 +136,8 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
                         HomeScreen(bottomInset,
                             onOpenSettings = { nav.navigate(SettingsRoute) }, onOpenReciter = openReciter, onOpenSurah = openSurah,
                             onOpenCollection = { nav.navigate(CollectionRoute(it.name)) }, onOpenPrayer = { nav.navigateTab(PrayerRoute) },
-                            onOpenExplore = { nav.navigateTab(ExploreRoute) })
+                            onOpenExplore = { nav.navigateTab(ExploreRoute) },
+                            onOpenReader = { s, v -> nav.navigate(ReaderRoute(s, v)) })
                     }
                     composable<ExploreRoute> { ExploreScreen(bottomInset, openSurah, openReciter) }
                     composable<LibraryRoute> {
@@ -147,7 +149,7 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
                     composable<PrayerRoute> {
                         PrayerScreen(bottomInset, onOpenSettings = { nav.navigate(PrayerSettingsRoute) }, onOpenLocation = { nav.navigate(LocationRoute) })
                     }
-                    composable<SurahRoute> { SurahScreen(it.toRoute<SurahRoute>().id, bottomInset, back, openReciter) }
+                    composable<SurahRoute> { SurahScreen(it.toRoute<SurahRoute>().id, bottomInset, back, openReciter, onRead = { s -> nav.navigate(ReaderRoute(s)) }) }
                     composable<ReciterRoute> { val r = it.toRoute<ReciterRoute>(); ReciterScreen(r.id, r.recordingId, bottomInset, back) }
                     composable<CollectionRoute> { CollectionScreen(it.toRoute<CollectionRoute>().name, bottomInset, back, openReciter, openSurah) }
                     composable<PlaylistRoute> { PlaylistScreen(bottomInset, back, openReciter) }
@@ -163,6 +165,7 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
                     composable<LocationRoute> { LocationScreen(bottomInset, back) }
                     composable<DocumentRoute> { DocumentScreen(it.toRoute<DocumentRoute>().doc, bottomInset, back) }
                     composable<ReciterPickerRoute> { ReciterPickerScreen(bottomInset, back) }
+                    composable<ReaderRoute> { ReaderScreen(bottomInset, back) }
                 }
                 Column(Modifier.align(Alignment.BottomCenter)) {
                     SnackbarHost(snackbar)
@@ -179,7 +182,8 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
             enter = slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
             exit = slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
         ) {
-            PlayerScreen(onCollapse = { playerOpen = false }, onOpenReciter = { playerOpen = false; nav.navigate(ReciterRoute(it)) })
+            PlayerScreen(onCollapse = { playerOpen = false }, onOpenReciter = { playerOpen = false; nav.navigate(ReciterRoute(it)) },
+                onReadAlong = { s -> playerOpen = false; nav.navigate(ReaderRoute(s)) })
         }
     }
 }
