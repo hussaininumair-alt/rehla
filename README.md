@@ -1,6 +1,6 @@
 # Rehla (رحلة)
 
-A Quran listening app for Android: a large catalogue of reciters, background playback, real offline downloads and on-device prayer times. English and Arabic (full RTL).
+A Quran listening and reading app for Android: a large catalogue of reciters, background playback, real offline downloads and on-device prayer times. English and Arabic (full RTL).
 
 ## Build
 

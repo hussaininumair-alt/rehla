@@ -52,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.rehla.R
 import app.rehla.core.designsystem.AmiriQuran
 import app.rehla.core.designsystem.Rehla
+import app.rehla.core.designsystem.BrandLockup
 import app.rehla.core.designsystem.PlayPauseIcon
 import app.rehla.core.designsystem.pressable
 import app.rehla.core.designsystem.rememberHaptics
@@ -179,13 +180,8 @@ private fun Header(today: TodayInfo?, onOpenSettings: () -> Unit, onOpenPrayer: 
     val next = today?.next
     Column(Modifier.statusBarsPadding().padding(start = Space.gutter, end = Space.xs, top = Space.m)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            app.rehla.ui.onboarding.RehlaMark(Modifier.size(34.dp).padding(end = 2.dp), animate = false)
-            Spacer(Modifier.width(Space.xs))
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.weight(1f),
-            )
+            BrandLockup(30.dp)
+            Spacer(Modifier.weight(1f))
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title), tint = Rehla.colors.textSecondary)
             }
@@ -196,8 +192,8 @@ private fun Header(today: TodayInfo?, onOpenSettings: () -> Unit, onOpenPrayer: 
             if (mins < 60) stringResource(R.string.home_prayer_in_minutes, name, mins.toInt())
             else stringResource(R.string.home_prayer_in_hours, name, (mins / 60).toInt(), (mins % 60).toInt())
         } else stringResource(greeting())
-        today?.let { Text(app.rehla.ui.prayer.hijriText(it.hijri), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accentGold,
-            modifier = Modifier.padding(top = Space.xs)) }
+        today?.let { Text(app.rehla.ui.prayer.hijriText(it.hijri), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent,
+            modifier = Modifier.padding(top = Space.m)) }
         Text(
             context, style = MaterialTheme.typography.bodyMedium, color = Rehla.colors.textSecondary,
             modifier = if (next != null) Modifier.clickable(onClick = onOpenPrayer).padding(vertical = 2.dp) else Modifier,
@@ -225,7 +221,7 @@ private fun ContinueCard(track: Track, positionMs: Long, durationMs: Long, playi
             .clip(MaterialTheme.shapes.large).pressable(onClick = onOpen),
     ) {
         Column(Modifier.padding(Space.l)) {
-            Text(stringResource(R.string.home_continue_listening), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accentGold)
+            Text(stringResource(R.string.home_continue_listening), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent)
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -274,7 +270,7 @@ private fun ContinueReading(surahId: Int, verse: Int, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.gutter, bottom = Space.s),
     ) {
         Row(Modifier.padding(horizontal = Space.m, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = Rehla.colors.accentGold)
+            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = Rehla.colors.accent)
             Spacer(Modifier.width(Space.m))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.home_continue_reading), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textTertiary)
@@ -376,7 +372,7 @@ private fun RecentTile(track: Track, onClick: () -> Unit, onLongClick: () -> Uni
         ) {
             Text(surah.nameArabic, fontFamily = AmiriQuran, fontSize = 34.sp, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                surah.id.toString(), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accentGold,
+                surah.id.toString(), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent,
                 modifier = Modifier.align(Alignment.TopStart).padding(Space.s),
             )
         }
@@ -391,7 +387,7 @@ private fun RecentTile(track: Track, onClick: () -> Unit, onLongClick: () -> Uni
 @Composable
 private fun tileTone(id: Int): androidx.compose.ui.graphics.Color {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val tones = if (dark) listOf(0xFF1F3127, 0xFF2A2A1F, 0xFF1D2A2C, 0xFF2B2421) else listOf(0xFFDDE7DF, 0xFFEDE6D4, 0xFFDCE6E6, 0xFFEADFD6)
+    val tones = if (dark) listOf(0xFF3A1632, 0xFF2E1428, 0xFF43203B, 0xFF351A2E) else listOf(0xFFF8E5EE, 0xFFF3E0EA, 0xFFFBEAF1, 0xFFF1DEE8)
     return androidx.compose.ui.graphics.Color(tones[id % tones.size])
 }
 

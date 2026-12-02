@@ -64,6 +64,10 @@ class Screens : ScreenshotBase() {
 
     @Test fun homeLight() { playing(); shot("10_home_light", theme = ThemeMode.Light) { HomeShell() } }
 
+    @Test fun playerLight() { playing(); shot("17_player_light", theme = ThemeMode.Light) { PlayerScreen({}, {}) } }
+
+    @Test fun readerLight() = readerVm(18, listOf(20)).let { rv -> shot("18_reader_light", theme = ThemeMode.Light, advanceMs = 2_000) { app.rehla.ui.reader.ReaderScreen(pad, {}, rv) } }
+
     @Config(qualifiers = "ar-w411dp-h891dp-xxhdpi")
     @Test fun homeArabic() { playing(); shot("11_home_arabic", arabic = true) { HomeShell() } }
 

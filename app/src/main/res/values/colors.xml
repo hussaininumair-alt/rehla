@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="rehla_background">#0E1210</color>
-    <color name="rehla_emerald">#315D47</color>
-    <color name="rehla_ivory">#F4F1E9</color>
-    <color name="rehla_gold">#C4A66A</color>
+    <color name="rehla_background">#170A14</color>
+    <color name="rehla_plum">#4A1D3F</color>
+    <color name="rehla_blush">#FCE7EE</color>
+    <color name="rehla_pink">#F48FB1</color>
 </resources>

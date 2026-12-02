@@ -160,7 +160,7 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                     val breath = rememberInfiniteTransition(label = "breath")
                     val b by breath.animateFloat(0f, 1f, infiniteRepeatable(androidx.compose.animation.core.tween(4200), androidx.compose.animation.core.RepeatMode.Reverse), label = "b")
                     val live by animateFloatAsState(if (state.isPlaying && !calm) 1f else 0f, androidx.compose.animation.core.tween(600), label = "live")
-                    val gold = Rehla.colors.accentGold
+                    val gold = Rehla.colors.accent
                     Box(contentAlignment = Alignment.Center) {
                     Box(Modifier.fillMaxWidth(if (compact) 0.72f else 1f).aspectRatio(1f).graphicsLayer { alpha = 0.55f * live }
                         .background(Brush.radialGradient(listOf(gold.copy(alpha = 0.16f + 0.06f * b), Color.Transparent))))
@@ -175,7 +175,7 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                             .border(1.dp, gold.copy(alpha = 0.35f + 0.25f * b * live), CircleShape))
                         Text(s.nameArabic, fontFamily = AmiriQuran, fontSize = if (compact) 44.sp else 58.sp, lineHeight = 100.sp,
                             color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-                        Text(s.id.toString(), style = MaterialTheme.typography.labelLarge, color = Rehla.colors.accentGold,
+                        Text(s.id.toString(), style = MaterialTheme.typography.labelLarge, color = Rehla.colors.accent,
                             modifier = Modifier.align(Alignment.TopStart).padding(Space.m))
                         Text(
                             stringResource(if (s.revelation == Revelation.Makkah) R.string.makki else R.string.madani) + " · " +

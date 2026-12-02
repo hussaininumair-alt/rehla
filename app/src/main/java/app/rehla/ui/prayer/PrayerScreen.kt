@@ -152,7 +152,7 @@ fun PrayerScreen(
                 Surface(shape = MaterialTheme.shapes.large, color = Rehla.colors.playerSurface,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.m)) {
                     Column(Modifier.padding(Space.l)) {
-                        Text(stringResource(R.string.next_prayer), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accentGold)
+                        Text(stringResource(R.string.next_prayer), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent)
                         Spacer(Modifier.height(Space.xs))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(stringResource(PrayerNotificationScheduler.prayerLabel(prayer)), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))

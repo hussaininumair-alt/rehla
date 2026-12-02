@@ -83,6 +83,7 @@ class PrayerNotificationScheduler @Inject constructor(
         )
         val n = NotificationCompat.Builder(context, CHANNEL_PRAYER)
             .setSmallIcon(R.drawable.ic_stat_rehla)
+            .setColor(0xFF4A1D3F.toInt())
             .setContentTitle(context.getString(R.string.notif_prayer_title, name))
             .setContentText(settingsLocationName())
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

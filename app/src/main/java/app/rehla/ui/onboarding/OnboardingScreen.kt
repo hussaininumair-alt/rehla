@@ -75,6 +75,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.rehla.R
 import app.rehla.core.designsystem.NotoSansArabic
 import app.rehla.core.designsystem.Rehla
+import app.rehla.core.designsystem.BrandMark
+import app.rehla.core.designsystem.LogoLatin
 import app.rehla.core.designsystem.RehlaPalette
 import app.rehla.core.designsystem.Space
 import app.rehla.data.prefs.AsrMethod
@@ -163,42 +165,14 @@ private fun StepTitle(title: String, body: String?) {
     }
 }
 
-/** The Rehla mark: one path rising and turning, ending at a point of arrival. Drawn in. */
-@Composable
-fun RehlaMark(modifier: Modifier = Modifier, animate: Boolean = true) {
-    val progress = remember { Animatable(if (animate) 0f else 1f) }
-    val dot = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(1400, easing = FastOutSlowInEasing))
-        dot.animateTo(1f, tween(400))
-    }
-    val ivory = MaterialTheme.colorScheme.onSurface
-    val gold = Rehla.colors.accentGold
-    Canvas(modifier) {
-        val s = size.minDimension / 108f
-        val path = Path().apply {
-            moveTo(36 * s, 72 * s)
-            cubicTo(36 * s, 56 * s, 48 * s, 52 * s, 54 * s, 52 * s)
-            cubicTo(60 * s, 52 * s, 72 * s, 48 * s, 72 * s, 36 * s)
-        }
-        val measure = PathMeasure().apply { setPath(path, false) }
-        val partial = Path()
-        measure.getSegment(0f, measure.length * progress.value, partial, true)
-        drawPath(partial, ivory, style = Stroke(width = 5 * s, cap = StrokeCap.Round))
-        if (dot.value > 0f) drawCircle(gold, radius = 5 * s * dot.value, center = Offset(72 * s, 36 * s))
-    }
-}
-
 @Composable
 private fun Welcome(onNext: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
-        RehlaMark(Modifier.size(200.dp))
-        // The name in the other script sits quietly above the main wordmark.
-        if (isArabicUi()) Text("Rehla", style = MaterialTheme.typography.titleMedium, color = Rehla.colors.accentGold)
-        else Text("رحلة", fontFamily = NotoSansArabic, fontSize = 22.sp, color = Rehla.colors.accentGold)
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displayMedium)
-        Spacer(Modifier.height(Space.s))
+        BrandMark(104.dp, animate = true)
+        Spacer(Modifier.height(Space.l))
+        LogoLatin(30.dp)
+        Spacer(Modifier.height(Space.m))
         Text(stringResource(R.string.welcome_tagline), style = MaterialTheme.typography.titleMedium, color = Rehla.colors.textSecondary, textAlign = TextAlign.Center)
         Spacer(Modifier.weight(1.2f))
         PrimaryButton(stringResource(R.string.begin), onNext, modifier = Modifier.fillMaxWidth())
@@ -356,7 +330,7 @@ private fun MethodStep(vm: PrayerViewModel, onNext: () -> Unit) {
 private fun Ready(onFinished: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
-        RehlaMark(Modifier.size(120.dp), animate = false)
+        BrandMark(84.dp)
         Spacer(Modifier.height(Space.l))
         Text(stringResource(R.string.ready_title), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Space.xs))

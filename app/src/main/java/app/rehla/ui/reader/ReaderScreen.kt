@@ -277,7 +277,7 @@ private fun ReaderHeader(surahId: Int) {
                 textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(Space.m))
-        Box(Modifier.width(48.dp).height(1.dp).background(Rehla.colors.accentGold.copy(alpha = 0.6f)))
+        Box(Modifier.width(48.dp).height(1.dp).background(Rehla.colors.accent.copy(alpha = 0.6f)))
     }
 }
 
@@ -285,7 +285,7 @@ private fun ReaderHeader(surahId: Int) {
 @Composable
 private fun VerseItem(surahId: Int, line: VerseLine, arabicSize: Float, active: Boolean, onClick: () -> Unit, onMenu: () -> Unit) {
     val bg by animateColorAsState(if (active) Rehla.colors.playerSurface else Color.Transparent, tween(300), label = "verse")
-    val marker by animateColorAsState(if (active) Rehla.colors.accentGold else Color.Transparent, tween(300), label = "marker")
+    val marker by animateColorAsState(if (active) Rehla.colors.accent else Color.Transparent, tween(300), label = "marker")
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     Column(
         Modifier.fillMaxWidth()

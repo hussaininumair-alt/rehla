@@ -155,29 +155,30 @@ fun BackTopBar(
  */
 @Composable
 fun ReciterAvatar(reciter: Reciter, size: Dp, modifier: Modifier = Modifier) {
+    // Plum family, varied per reciter so a row of monograms has rhythm.
     val tones = listOf(
-        Color(0xFF1E3A2C) to Color(0xFF2E5A44),
-        Color(0xFF2A2A1E) to Color(0xFF4A4330),
-        Color(0xFF1A2622) to Color(0xFF2F4A3F),
-        Color(0xFF2B2420) to Color(0xFF4D3B30),
-        Color(0xFF1C2A2E) to Color(0xFF2E4A52),
+        Color(0xFF2A1024) to Color(0xFF4A1D3F),
+        Color(0xFF26121F) to Color(0xFF5C2A4C),
+        Color(0xFF1F0F1B) to Color(0xFF3E1A36),
+        Color(0xFF2E1426) to Color(0xFF6A2F55),
+        Color(0xFF241021) to Color(0xFF532445),
     )
     val (dark, light) = tones[(reciter.id.hashCode() and Int.MAX_VALUE) % tones.size]
-    val gold = RehlaPalette.Gold
+    val gold = RehlaPalette.Pink
     val letter = if (reciter.nameAr.isNotBlank()) arabicInitial(reciter.nameAr) else reciter.nameEn.take(1)
     Box(
         modifier.size(size).clip(CircleShape)
             .background(Brush.radialGradient(listOf(light, dark), center = androidx.compose.ui.geometry.Offset.Unspecified))
             .drawBehind {
                 // Inner hairline ring, inset slightly.
-                drawCircle(gold.copy(alpha = 0.32f), radius = this.size.minDimension / 2 - this.size.minDimension * 0.07f,
+                drawCircle(gold.copy(alpha = 0.42f), radius = this.size.minDimension / 2 - this.size.minDimension * 0.07f,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = (size.value / 96f).coerceAtLeast(0.6f) * density))
             },
         contentAlignment = Alignment.Center,
     ) {
         // Amiri's tall line metrics push glyphs down; trim them and lift slightly for optical centring.
         Text(
-            letter, color = RehlaPalette.Ivory,
+            letter, color = RehlaPalette.Blush,
             style = androidx.compose.ui.text.TextStyle(
                 fontFamily = AmiriQuran, fontSize = (size.value * 0.40f).sp, lineHeight = (size.value * 0.40f).sp,
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
