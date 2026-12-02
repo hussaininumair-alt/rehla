@@ -1,0 +1,225 @@
+package app.rehla.ui.nav
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import app.rehla.R
+import app.rehla.core.designsystem.Rehla
+import app.rehla.ui.LocalApp
+import app.rehla.ui.downloads.DownloadsScreen
+import app.rehla.ui.explore.CollectionScreen
+import app.rehla.ui.explore.ExploreScreen
+import app.rehla.ui.explore.SurahScreen
+import app.rehla.ui.home.HomeScreen
+import app.rehla.ui.library.FavoritesScreen
+import app.rehla.ui.library.HistoryScreen
+import app.rehla.ui.library.LibraryScreen
+import app.rehla.ui.library.PlaylistScreen
+import app.rehla.ui.player.MiniPlayer
+import app.rehla.ui.player.PlayerScreen
+import app.rehla.ui.prayer.LocationScreen
+import app.rehla.ui.prayer.PrayerScreen
+import app.rehla.ui.prayer.PrayerSettingsScreen
+import app.rehla.ui.reciters.ReciterScreen
+import app.rehla.ui.settings.DocumentScreen
+import app.rehla.ui.settings.ReciterPickerScreen
+import app.rehla.ui.settings.SettingsScreen
+import kotlin.reflect.KClass
+
+private data class Tab(val route: Any, val cls: KClass<*>, val label: Int, val icon: ImageVector, val selectedIcon: ImageVector)
+
+private val tabs = listOf(
+    Tab(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Outlined.Home, Icons.Rounded.Home),
+    Tab(ExploreRoute, ExploreRoute::class, R.string.nav_explore, Icons.Outlined.Explore, Icons.Rounded.Explore),
+    Tab(LibraryRoute, LibraryRoute::class, R.string.nav_library, Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic),
+    Tab(PrayerRoute, PrayerRoute::class, R.string.nav_prayer, Icons.Outlined.WbTwilight, Icons.Rounded.WbTwilight),
+)
+
+@Composable
+fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
+    val app = LocalApp.current
+    val nav = rememberNavController()
+    val player by app.playerState.collectAsState()
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        app.messages.collect { m ->
+            val text = if (m.arg != null) context.getString(m.text, m.arg) else context.getString(m.text)
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(text)
+        }
+    }
+    LaunchedEffect(startDestination) {
+        if (startDestination == "prayer") { nav.navigateTab(PrayerRoute); playerOpen = false; onDestinationHandled() }
+        if (startDestination == "player" && player.hasMedia) { playerOpen = true; onDestinationHandled() }
+    }
+    BackHandler(enabled = playerOpen) { playerOpen = false }
+
+    val hasMini = player.hasMedia
+    // Space reserved at the bottom of every screen for the mini-player + navigation bar.
+    val bottomInset = PaddingValues(bottom = if (hasMini) 72.dp + 8.dp else 8.dp)
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                NavHost(
+                    nav, startDestination = HomeRoute,
+                    enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(160)) },
+                    popEnterTransition = { fadeIn(tween(220)) }, popExitTransition = { fadeOut(tween(160)) },
+                ) {
+                    val openReciter = { id: String -> nav.navigate(ReciterRoute(id)) }
+                    val openSurah = { id: Int -> nav.navigate(SurahRoute(id)) }
+                    val back: () -> Unit = { nav.popBackStack() }
+                    composable<HomeRoute> {
+                        HomeScreen(bottomInset,
+                            onOpenSettings = { nav.navigate(SettingsRoute) }, onOpenReciter = openReciter, onOpenSurah = openSurah,
+                            onOpenCollection = { nav.navigate(CollectionRoute(it.name)) }, onOpenPrayer = { nav.navigateTab(PrayerRoute) },
+                            onOpenExplore = { nav.navigateTab(ExploreRoute) })
+                    }
+                    composable<ExploreRoute> { ExploreScreen(bottomInset, openSurah, openReciter) }
+                    composable<LibraryRoute> {
+                        LibraryScreen(bottomInset,
+                            onOpenDownloads = { nav.navigate(DownloadsRoute) }, onOpenPlaylist = { nav.navigate(PlaylistRoute(it)) },
+                            onOpenFavorites = { nav.navigate(FavoritesRoute(it)) }, onOpenHistory = { nav.navigate(HistoryRoute) },
+                            onOpenReciter = openReciter)
+                    }
+                    composable<PrayerRoute> {
+                        PrayerScreen(bottomInset, onOpenSettings = { nav.navigate(PrayerSettingsRoute) }, onOpenLocation = { nav.navigate(LocationRoute) })
+                    }
+                    composable<SurahRoute> { SurahScreen(it.toRoute<SurahRoute>().id, bottomInset, back, openReciter) }
+                    composable<ReciterRoute> { val r = it.toRoute<ReciterRoute>(); ReciterScreen(r.id, r.recordingId, bottomInset, back) }
+                    composable<CollectionRoute> { CollectionScreen(it.toRoute<CollectionRoute>().name, bottomInset, back, openReciter, openSurah) }
+                    composable<PlaylistRoute> { PlaylistScreen(bottomInset, back, openReciter) }
+                    composable<FavoritesRoute> { FavoritesScreen(it.toRoute<FavoritesRoute>().kind, bottomInset, back, openReciter, openSurah) }
+                    composable<HistoryRoute> { HistoryScreen(bottomInset, back, openReciter) }
+                    composable<DownloadsRoute> { DownloadsScreen(bottomInset, back, openReciter) }
+                    composable<SettingsRoute> {
+                        SettingsScreen(bottomInset, back,
+                            onOpenDownloads = { nav.navigate(DownloadsRoute) }, onOpenPrayerSettings = { nav.navigate(PrayerSettingsRoute) },
+                            onOpenDocument = { nav.navigate(DocumentRoute(it)) }, onOpenReciterPicker = { nav.navigate(ReciterPickerRoute) })
+                    }
+                    composable<PrayerSettingsRoute> { PrayerSettingsScreen(bottomInset, back, onOpenLocation = { nav.navigate(LocationRoute) }) }
+                    composable<LocationRoute> { LocationScreen(bottomInset, back) }
+                    composable<DocumentRoute> { DocumentScreen(it.toRoute<DocumentRoute>().doc, bottomInset, back) }
+                    composable<ReciterPickerRoute> { ReciterPickerScreen(bottomInset, back) }
+                }
+                Column(Modifier.align(Alignment.BottomCenter)) {
+                    SnackbarHost(snackbar)
+                    AnimatedVisibility(hasMini, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                        MiniPlayer(onExpand = { playerOpen = true }, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                }
+            }
+            BottomBar(nav)
+        }
+
+        AnimatedVisibility(
+            visible = playerOpen && hasMini,
+            enter = slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+            exit = slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
+        ) {
+            PlayerScreen(onCollapse = { playerOpen = false }, onOpenReciter = { playerOpen = false; nav.navigate(ReciterRoute(it)) })
+        }
+    }
+}
+
+private fun NavHostController.navigateTab(route: Any) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun BottomBar(nav: NavHostController) {
+    val entry by nav.currentBackStackEntryAsState()
+    val dest = entry?.destination
+    val selected = tabs.indexOfFirst { tab -> dest?.hierarchy?.any { it.hasRoute(tab.cls) } == true }
+    BottomBarContent(selected) { i ->
+        if (i != selected) nav.navigateTab(tabs[i].route) else nav.popBackStack(tabs[i].route, inclusive = false)
+    }
+}
+
+/** Stateless bottom navigation, also rendered directly by screenshot tests. */
+@Composable
+internal fun BottomBarContent(selectedIndex: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Rehla.colors.hairline))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEachIndexed { i, tab ->
+                val selected = i == selectedIndex
+                Column(
+                    Modifier.weight(1f).fillMaxSize().selectable(selected = selected, role = Role.Tab) { onSelect(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                ) {
+                    Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(24.dp),
+                        tint = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(tab.label), style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)
+                }
+            }
+        }
+    }
+}
