@@ -120,6 +120,10 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
     LaunchedEffect(startDestination) {
         if (startDestination == "prayer") { nav.navigateTab(PrayerRoute); playerOpen = false; onDestinationHandled() }
         if (startDestination == "player" && player.hasMedia) { playerOpen = true; onDestinationHandled() }
+        if (startDestination?.startsWith("reader:") == true) {
+            val (s, v) = startDestination.removePrefix("reader:").split(':').map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 1 } to it.getOrElse(1) { 0 } }
+            playerOpen = false; nav.navigate(ReaderRoute(s.coerceIn(1, 114), v)); onDestinationHandled()
+        }
     }
     BackHandler(enabled = playerOpen) { playerOpen = false }
 

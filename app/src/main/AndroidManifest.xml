@@ -59,6 +59,42 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".widget.NowPlayingWidgetReceiver"
+            android:label="@string/widget_name_now_playing"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_playing" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PrayerWidgetReceiver"
+            android:label="@string/widget_name_prayer"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.VerseWidgetReceiver"
+            android:label="@string/widget_name_verse"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_verse" />
+        </receiver>
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

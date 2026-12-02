@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 class Screens : ScreenshotBase() {
     private fun prayerVm() = PrayerViewModel(settings,
         LocationRepository(ApplicationProvider.getApplicationContext()),
-        PrayerNotificationScheduler(ApplicationProvider.getApplicationContext(), settings))
+        PrayerNotificationScheduler(ApplicationProvider.getApplicationContext(), settings), ApplicationProvider.getApplicationContext())
 
     @Test fun onboardingWelcome() = shot("01_onboarding_welcome", advanceMs = 3_000) { OnboardingScreen(onFinished = {}, prayerVm = prayerVm()) }
 
@@ -87,7 +87,7 @@ class Screens : ScreenshotBase() {
         kotlinx.coroutines.runBlocking { settings.setTranslations(translations) }
         val quran = app.rehla.quran.QuranRepository(ctx, app.rehla.data.repo.SurahRepository(ctx, app.rehla.Fixtures.json), okhttp3.OkHttpClient(), app.rehla.Fixtures.json)
         val timings = app.rehla.quran.VerseTimingRepository(ctx, okhttp3.OkHttpClient(), app.rehla.Fixtures.json, vm.catalogRepo)
-        app.rehla.ui.reader.ReaderViewModel(androidx.lifecycle.SavedStateHandle(mapOf("surah" to surah, "verse" to 0)), quran, timings, settings, player).also { rv ->
+        app.rehla.ui.reader.ReaderViewModel(androidx.lifecycle.SavedStateHandle(mapOf("surah" to surah, "verse" to 0)), quran, timings, settings, player, ctx).also { rv ->
             // Keep a subscriber so the shared state is loaded before composing (the pulsing placeholder never lets the test clock idle).
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { rv.state.collect {} }
             val end = System.currentTimeMillis() + 10_000

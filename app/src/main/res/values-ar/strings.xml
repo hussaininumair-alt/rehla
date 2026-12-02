@@ -349,6 +349,17 @@
     <string name="order_mushaf">ترتيب المصحف</string>
     <string name="order_revelation">ترتيب النزول</string>
     <string name="see_all_114">كل السور</string>
+    <string name="widget_name_now_playing">رحلة · يُتلى الآن</string>
+    <string name="widget_name_prayer">رحلة · الصلاة القادمة</string>
+    <string name="widget_name_verse">رحلة · آية اليوم</string>
+    <string name="widget_desc_now_playing">التلاوة الحالية مع التشغيل والتالي.</string>
+    <string name="widget_desc_prayer">الصلاة القادمة ومواقيت اليوم.</string>
+    <string name="widget_desc_verse">آية قصيرة كل يوم مع ترجمتها.</string>
+    <string name="widget_now_playing">يُتلى الآن</string>
+    <string name="widget_paused">متوقف</string>
+    <string name="widget_nothing_playing">اضغط لاختيار تلاوة</string>
+    <string name="widget_set_location">افتح رحلة لتحديد موقعك لمواقيت الصلاة.</string>
+    <string name="widget_verse_of_day">آية اليوم</string>
     <string name="cd_back">رجوع</string>
     <string name="cd_more">خيارات أخرى</string>
     <string name="cd_clear_search">مسح البحث</string>

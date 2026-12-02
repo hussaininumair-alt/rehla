@@ -13,6 +13,7 @@ import app.rehla.quran.TranslationInfo
 import app.rehla.quran.VerseTiming
 import app.rehla.quran.VerseTimingRepository
 import app.rehla.quran.verseAt
+import app.rehla.widget.Widgets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,6 +51,7 @@ class ReaderViewModel @Inject constructor(
     private val timings: VerseTimingRepository,
     private val settings: SettingsRepository,
     private val player: PlayerController,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
     val surah: Int = savedState.get<Int>("surah") ?: 1
     val startVerse: Int = savedState.get<Int>("verse") ?: 0
@@ -117,7 +119,7 @@ class ReaderViewModel @Inject constructor(
     fun setFollow(v: Boolean) = viewModelScope.launch { settings.setFollowAudio(v) }
 
     fun toggleTranslation(id: Int, current: List<Int>) = viewModelScope.launch {
-        if (id in current) { settings.setTranslations(current - id); return@launch }
+        if (id in current) { settings.setTranslations(current - id); Widgets.updateVerse(context); return@launch }
         if (id !in quran.available.value) {
             _downloading.value = _downloading.value + id
             val ok = quran.download(id)
@@ -125,6 +127,7 @@ class ReaderViewModel @Inject constructor(
             if (!ok) { _failed.emit(id); return@launch }
         }
         settings.setTranslations(current + id)
+        Widgets.updateVerse(context)
     }
 
     private val _failed = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 2)

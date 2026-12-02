@@ -24,5 +24,6 @@ class RehlaApp : Application(), Configuration.Provider {
         PrayerNotificationScheduler.createChannel(this)
         // Alarms do not survive app updates or force-stops; re-arm on every start.
         appScope.launch { runCatching { prayerScheduler.reschedule() } }
+        appScope.launch { app.rehla.widget.Widgets.updateAll(this@RehlaApp) }
     }
 }

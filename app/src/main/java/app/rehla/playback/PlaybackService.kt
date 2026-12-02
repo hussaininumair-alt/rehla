@@ -18,6 +18,10 @@ import androidx.media3.session.SessionResult
 import android.os.Bundle
 import app.rehla.MainActivity
 import app.rehla.data.model.Track
+import app.rehla.data.repo.SurahRepository
+import app.rehla.widget.NowPlayingSnapshot
+import app.rehla.widget.NowPlayingStore
+import app.rehla.widget.Widgets
 import app.rehla.data.prefs.RepeatSetting
 import app.rehla.data.prefs.SettingsRepository
 import app.rehla.data.repo.LibraryRepository
@@ -52,6 +56,7 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var library: LibraryRepository
     @Inject lateinit var resolver: TrackResolver
+    @Inject lateinit var surahs: SurahRepository
     /** Outlives the service so a final progress save is not cancelled with it. */
     @Inject @field:Named("app") lateinit var appScope: CoroutineScope
 
@@ -107,6 +112,11 @@ class PlaybackService : MediaSessionService() {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepAtEnd) {
                     sleepAtEnd = false
                     player.pauseAtEndOfMediaItems = !autoplayNext
+                }
+            }
+            override fun onEvents(p: Player, events: Player.Events) {
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED)) {
+                    publishWidget(p)
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -172,6 +182,19 @@ class PlaybackService : MediaSessionService() {
                 }
             })
             .build()
+    }
+
+    /** Keeps the home-screen widget in step with playback. */
+    private fun publishWidget(p: Player) {
+        val item = p.currentMediaItem
+        val t = item?.mediaId?.let(Track::fromKey)
+        val snap = if (t == null) null else {
+            val surah = surahs.get(t.surahId)
+            NowPlayingSnapshot(t.surahId, item.mediaMetadata.title?.toString() ?: surah?.nameSimple.orEmpty(),
+                surah?.nameArabic.orEmpty(), item.mediaMetadata.artist?.toString().orEmpty(), p.isPlaying)
+        }
+        NowPlayingStore.write(this, snap)
+        appScope.launch { Widgets.updateNowPlaying(this@PlaybackService) }
     }
 
     private fun startProgressSaver(player: Player) {

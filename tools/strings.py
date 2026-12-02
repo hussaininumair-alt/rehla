@@ -289,6 +289,17 @@ S = {  # key: (English, Arabic)
  'surahs_makki': ('Makki Surahs', 'السور المكية'), 'surahs_madani': ('Madani Surahs', 'السور المدنية'),
  'order_mushaf': ('Mushaf order', 'ترتيب المصحف'), 'order_revelation': ('Revelation order', 'ترتيب النزول'),
  'see_all_114': ('All 114', 'كل السور'),
+ # Widgets
+ 'widget_name_now_playing': ('Rehla · Now playing', 'رحلة · يُتلى الآن'),
+ 'widget_name_prayer': ('Rehla · Next prayer', 'رحلة · الصلاة القادمة'),
+ 'widget_name_verse': ('Rehla · Verse of the day', 'رحلة · آية اليوم'),
+ 'widget_desc_now_playing': ('The recitation playing now, with play and next.', 'التلاوة الحالية مع التشغيل والتالي.'),
+ 'widget_desc_prayer': ('The next prayer and today\'s times.', 'الصلاة القادمة ومواقيت اليوم.'),
+ 'widget_desc_verse': ('A short verse each day, with translation.', 'آية قصيرة كل يوم مع ترجمتها.'),
+ 'widget_now_playing': ('Now playing', 'يُتلى الآن'), 'widget_paused': ('Paused', 'متوقف'),
+ 'widget_nothing_playing': ('Tap to choose a recitation', 'اضغط لاختيار تلاوة'),
+ 'widget_set_location': ('Open Rehla to set your location for prayer times.', 'افتح رحلة لتحديد موقعك لمواقيت الصلاة.'),
+ 'widget_verse_of_day': ('Verse of the day', 'آية اليوم'),
  # Accessibility
  'cd_back': ('Back', 'رجوع'), 'cd_more': ('More options', 'خيارات أخرى'), 'cd_clear_search': ('Clear search', 'مسح البحث'),
  'cd_play': ('Play', 'تشغيل'), 'cd_pause': ('Pause', 'إيقاف مؤقت'), 'cd_resume': ('Resume', 'متابعة'),

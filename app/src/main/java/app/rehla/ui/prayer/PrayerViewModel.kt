@@ -15,6 +15,7 @@ import app.rehla.prayer.LocationRepository
 import app.rehla.prayer.Place
 import app.rehla.prayer.PrayerCalculator
 import app.rehla.prayer.PrayerNotificationScheduler
+import app.rehla.widget.Widgets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,6 +57,7 @@ class PrayerViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val location: LocationRepository,
     private val scheduler: PrayerNotificationScheduler,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
     private val ticker = flow { while (true) { emit(Instant.now()); delay(1_000) } }
@@ -81,7 +83,10 @@ class PrayerViewModel @Inject constructor(
     init {
         // Recalculate notification alarms whenever anything that affects times changes.
         viewModelScope.launch {
-            settingsRepo.settings.map { it.prayer }.distinctUntilChanged().drop(1).collect { scheduler.reschedule() }
+            settingsRepo.settings.map { it.prayer }.distinctUntilChanged().drop(1).collect {
+                scheduler.reschedule()
+                Widgets.updatePrayer(context)
+            }
         }
     }
 
