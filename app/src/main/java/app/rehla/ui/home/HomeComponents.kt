@@ -39,6 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rehla.R
+import app.rehla.core.artwork.SurahArt
+import app.rehla.data.model.Revelation
+import app.rehla.core.designsystem.RehlaPalette
 import app.rehla.core.designsystem.AmiriQuran
 import app.rehla.core.designsystem.Radius
 import app.rehla.core.designsystem.Rehla
@@ -58,19 +61,13 @@ fun artTone(seed: Int): Color {
     return Color(tones[((seed % tones.size) + tones.size) % tones.size])
 }
 
-/** Square artwork for a Surah: its name in Quranic script on a soft tinted field. */
+/** Square artwork for a Surah, from the artwork system: pattern family by revelation place, name in Quranic script. */
 @Composable
 fun SurahArtwork(surahId: Int, modifier: Modifier = Modifier, nameSize: Int = 18, showNumber: Boolean = false) {
     val app = LocalApp.current
     val surah = app.surahs.get(surahId) ?: return
-    Box(
-        modifier.clip(Radius.s)
-            .background(Brush.linearGradient(listOf(artTone(surahId), MaterialTheme.colorScheme.surfaceContainerLow))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(surah.nameArabic, fontFamily = AmiriQuran, fontSize = nameSize.sp, lineHeight = (nameSize * 1.6f).sp,
-            color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        if (showNumber) Text(surah.id.toString(), style = MaterialTheme.typography.labelSmall, color = Rehla.colors.accent,
+    SurahArt(surahId, surah.revelation == Revelation.Makkah, modifier, surah.nameArabic, nameSize, shape = Radius.s) {
+        if (showNumber) Text(surah.id.toString(), style = MaterialTheme.typography.labelSmall, color = RehlaPalette.Pink,
             modifier = Modifier.align(Alignment.TopStart).padding(Space.xs))
     }
 }

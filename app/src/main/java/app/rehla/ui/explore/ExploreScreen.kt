@@ -54,6 +54,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rehla.R
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import app.rehla.core.artwork.CollectionArt
+import app.rehla.core.artwork.CollectionMotif
+import app.rehla.core.artwork.ReciterArt
+import app.rehla.core.artwork.SurahArt
+import app.rehla.core.designsystem.Radius
+import app.rehla.core.designsystem.RehlaPalette
+import app.rehla.core.designsystem.pressable
+import app.rehla.data.model.Revelation
+import app.rehla.data.repo.Collection
+import app.rehla.ui.home.CollectionCard
+import app.rehla.ui.home.JuzRow
+import app.rehla.ui.home.visibleCollections
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
 import app.rehla.data.model.RecitationStyle
@@ -72,7 +87,8 @@ import app.rehla.ui.common.SectionHeader
 import app.rehla.ui.common.SurahRow
 import app.rehla.ui.common.isArabicUi
 
-enum class ExploreTab { Surahs, Reciters }
+enum class ExploreTab { Browse, Surahs, Reciters, Juz }
+enum class SurahFilter { All, Makki, Madani }
 enum class ReciterSort { Alphabetical, MostRecordings }
 
 fun Surah.matches(q: String): Boolean {
@@ -96,12 +112,17 @@ fun ExploreScreen(
     contentPadding: PaddingValues,
     onOpenSurah: (Int) -> Unit,
     onOpenReciter: (String) -> Unit,
+    onOpenCollection: (Collection) -> Unit = {},
+    onOpenReader: (Int, Int) -> Unit = { _, _ -> },
+    initialTab: ExploreTab = ExploreTab.Browse,
 ) {
     val app = LocalApp.current
     val catalog by app.catalog.collectAsState()
     val status by app.catalogStatus.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(ExploreTab.Surahs) }
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
+    var surahFilter by rememberSaveable { mutableStateOf(SurahFilter.All) }
+    var revelationOrder by rememberSaveable { mutableStateOf(false) }
     var style by rememberSaveable { mutableStateOf<RecitationStyle?>(null) }
     var riwayah by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(ReciterSort.Alphabetical) }
@@ -148,13 +169,45 @@ fun ExploreScreen(
                 SearchResults(query, surahs, reciters, contentPadding, onOpenSurah, onOpenReciter)
             } else {
                 Column {
-                    Row(Modifier.padding(horizontal = Space.gutter, vertical = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        FilterPill(stringResource(R.string.tab_surahs), tab == ExploreTab.Surahs, { tab = ExploreTab.Surahs })
-                        FilterPill(stringResource(R.string.tab_reciters), tab == ExploreTab.Reciters, { tab = ExploreTab.Reciters })
+                    LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                        modifier = Modifier.padding(vertical = Space.s)) {
+                        items(ExploreTab.entries) { t ->
+                            FilterPill(stringResource(when (t) {
+                                ExploreTab.Browse -> R.string.tab_browse; ExploreTab.Surahs -> R.string.tab_surahs
+                                ExploreTab.Reciters -> R.string.tab_reciters; ExploreTab.Juz -> R.string.cat_juz
+                            }), tab == t, { tab = t })
+                        }
                     }
                     when (tab) {
+                        ExploreTab.Browse -> BrowseView(contentPadding, reciters, onOpenSurah, onOpenCollection,
+                            onBrowse = { t, f -> tab = t; if (f != null) surahFilter = f })
                         ExploreTab.Surahs -> LazyColumn(contentPadding = contentPadding) {
-                            items(surahs, key = { it.id }) { s -> SurahRow(s, onClick = { onOpenSurah(s.id) }) }
+                            item {
+                                Row(Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.xs), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                    SurahFilter.entries.forEach { f ->
+                                        FilterPill(stringResource(when (f) { SurahFilter.All -> R.string.filter_all_styles; SurahFilter.Makki -> R.string.makki; SurahFilter.Madani -> R.string.madani }),
+                                            surahFilter == f, { surahFilter = f })
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Row(Modifier.clickable { revelationOrder = !revelationOrder }.padding(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.SwapVert, null, Modifier.size(18.dp), tint = Rehla.colors.textSecondary)
+                                        Text(stringResource(if (revelationOrder) R.string.order_revelation else R.string.order_mushaf),
+                                            style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary)
+                                    }
+                                }
+                            }
+                            val shown = surahs.filter {
+                                when (surahFilter) {
+                                    SurahFilter.All -> true
+                                    SurahFilter.Makki -> it.revelation == Revelation.Makkah
+                                    SurahFilter.Madani -> it.revelation == Revelation.Madinah
+                                }
+                            }.let { l -> if (revelationOrder) l.sortedBy { it.revelationOrder } else l }
+                            items(shown, key = { it.id }) { s -> SurahRow(s, onClick = { onOpenSurah(s.id) }) }
+                        }
+                        ExploreTab.Juz -> LazyColumn(contentPadding = contentPadding) {
+                            items(app.surahs.juz, key = { it.juz }) { j -> JuzRow(j) { onOpenReader(j.surah, j.verse) } }
                         }
                         ExploreTab.Reciters -> when {
                             catalog == null || (reciters.isEmpty() && status is CatalogStatus.Refreshing) -> PlaceholderList()
@@ -281,5 +334,55 @@ private fun SearchResults(
             item { SectionHeader(stringResource(R.string.tab_reciters)) }
             items(r.take(50), key = { "r${it.id}" }) { ReciterListRow(it) { onOpenReciter(it.id) } }
         }
+    }
+}
+
+/** Discovery landing: artwork category cards, curated collections, and the start of the Surah list. */
+@Composable
+private fun BrowseView(
+    contentPadding: PaddingValues, reciters: List<Reciter>,
+    onOpenSurah: (Int) -> Unit, onOpenCollection: (Collection) -> Unit,
+    onBrowse: (ExploreTab, SurahFilter?) -> Unit,
+) {
+    val app = LocalApp.current
+    class Cat(val title: Int, val sub: String, val art: @Composable (Modifier) -> Unit, val go: () -> Unit)
+    val makkiCount = app.surahs.all.count { it.revelation == Revelation.Makkah }
+    val cats = listOf(
+        Cat(R.string.tab_surahs, "114", { m -> SurahArt(18, true, m) }) { onBrowse(ExploreTab.Surahs, SurahFilter.All) },
+        Cat(R.string.tab_reciters, reciters.size.toString(), { m -> ReciterArt(7, "ق", m, 30) }) { onBrowse(ExploreTab.Reciters, null) },
+        Cat(R.string.cat_juz, "30", { m -> CollectionArt(CollectionMotif.Juz, 5, m) }) { onBrowse(ExploreTab.Juz, null) },
+        Cat(R.string.collection_short_surahs, "37", { m -> CollectionArt(CollectionMotif.Stars, 7, m) }) { onOpenCollection(Collection.ShortSurahs) },
+        Cat(R.string.surahs_makki, makkiCount.toString(), { m -> SurahArt(6, true, m) }) { onBrowse(ExploreTab.Surahs, SurahFilter.Makki) },
+        Cat(R.string.surahs_madani, (114 - makkiCount).toString(), { m -> SurahArt(2, false, m) }) { onBrowse(ExploreTab.Surahs, SurahFilter.Madani) },
+    )
+    LazyColumn(contentPadding = contentPadding) {
+        item {
+            Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                cats.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        row.forEach { c ->
+                            Box(Modifier.weight(1f).height(92.dp).clip(Radius.s).pressable(onClick = c.go)) {
+                                c.art(Modifier.fillMaxSize())
+                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to RehlaPalette.Plum.copy(alpha = 0.75f), 1f to Color.Transparent)))
+                                Column(Modifier.align(Alignment.BottomStart).padding(Space.s)) {
+                                    Text(stringResource(c.title), style = MaterialTheme.typography.titleSmall, color = RehlaPalette.Blush)
+                                    Text(c.sub, style = MaterialTheme.typography.labelSmall, color = RehlaPalette.Pink)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (reciters.isNotEmpty()) {
+            item { SectionHeader(stringResource(R.string.home_collections)) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    items(visibleCollections(reciters)) { c -> CollectionCard(c, reciters) { onOpenCollection(c) } }
+                }
+            }
+        }
+        item { SectionHeader(stringResource(R.string.tab_surahs), action = stringResource(R.string.see_all_114), onAction = { onBrowse(ExploreTab.Surahs, SurahFilter.All) }) }
+        items(app.surahs.all.take(8), key = { "b${it.id}" }) { s -> SurahRow(s, onClick = { onOpenSurah(s.id) }) }
     }
 }

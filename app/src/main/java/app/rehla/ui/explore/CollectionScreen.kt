@@ -15,6 +15,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.rehla.R
+import app.rehla.core.artwork.CollectionArt
+import app.rehla.core.designsystem.Radius
+import app.rehla.ui.home.collectionMotif
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.unit.dp
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
 import app.rehla.data.repo.Collection
@@ -61,6 +69,8 @@ fun CollectionScreen(
         LazyColumn(contentPadding = contentPadding) {
             item {
                 Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.xs)) {
+                    CollectionArt(collectionMotif(c), c.ordinal + 1, Modifier.fillMaxWidth().height(160.dp).clip(Radius.l))
+                    Spacer(Modifier.height(Space.m))
                     Text(stringResource(collectionTitle(c)), style = MaterialTheme.typography.headlineMedium)
                     Text(stringResource(collectionDescription(c)), style = MaterialTheme.typography.bodyMedium, color = Rehla.colors.textSecondary)
                 }

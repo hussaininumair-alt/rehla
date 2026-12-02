@@ -90,13 +90,19 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.ui.res.pluralStringResource
 import app.rehla.core.designsystem.Radius
+import app.rehla.core.artwork.CollectionArt
+import app.rehla.core.artwork.CollectionMotif
+import app.rehla.core.artwork.PlaylistArt
+import app.rehla.core.artwork.ReadAlongArt
 import app.rehla.core.designsystem.LogoArabic
 import app.rehla.ui.prayer.hijriText
+import app.rehla.ui.prayer.formatTime
 import app.rehla.ui.library.LibraryEntry
 import app.rehla.ui.AppViewModel
 import app.rehla.core.designsystem.RehlaType
 import app.rehla.core.designsystem.Size
 import app.rehla.data.model.RecitationStyle
+import app.rehla.data.model.Revelation
 import app.rehla.ui.common.FilterPill
 import app.rehla.ui.common.SurahNumber
 import app.rehla.ui.common.SurahRow
@@ -155,7 +161,7 @@ fun HomeScreen(
         }
         item(key = "chips") {
             LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                modifier = Modifier.padding(top = Space.m, bottom = Space.l)) {
+                modifier = Modifier.padding(top = Space.xs, bottom = Space.m)) {
                 items(HomeCategory.entries) { c -> FilterPill(stringResource(c.label), c == category, { category = c }) }
             }
         }
@@ -179,20 +185,13 @@ fun HomeScreen(
                     )
                 }
 
-                val cont = last?.let { Track(it.recordingId, it.surahId) }
-                if (cont != null && catalog?.recordings?.containsKey(cont.recordingId) == true) {
-                    item(key = "continue-h") { SectionHeader(stringResource(R.string.home_continue_listening)) }
-                    item(key = "continue") {
-                        val isCurrent = player.current == cont
-                        val pos = if (isCurrent) player.positionMs else last!!.positionMs
-                        val dur = if (isCurrent && player.durationMs > 0) player.durationMs else last!!.durationMs
-                        ContinueCard(cont, pos, dur, isCurrent && player.isPlaying,
-                            onPlay = { if (isCurrent) app.controller.togglePlay() else app.play(listOf(cont), resume = true) },
-                            onOpen = { onOpenSurah(cont.surahId) })
-                    }
-                }
-                settings?.reader?.lastSurah?.let { s ->
-                    item(key = "reading") { ContinueReading(s, settings!!.reader.lastVerse) { onOpenReader(s, settings!!.reader.lastVerse) } }
+                item(key = "quick") {
+                    QuickAccessGrid(
+                        recent = recent, current = player.current,
+                        lastProgress = last, readingSurah = settings?.reader?.lastSurah, readingVerse = settings?.reader?.lastVerse ?: 1,
+                        onPlay = { app.play(listOf(it), resume = true) }, onRead = onOpenReader, onOpenSurah = onOpenSurah,
+                        onLongClick = { sheetFor = it },
+                    )
                 }
 
                 if (catalog == null || (reciters.isEmpty() && status is CatalogStatus.Refreshing)) {
@@ -207,14 +206,6 @@ fun HomeScreen(
                             onAction = { onOpenCollection(Collection.Featured) })
                     }
                     item(key = "featured-r") { ReciterRow(featured.filter { it.id !in favIds }.ifEmpty { featured }, onOpenReciter) }
-                }
-
-                if (recent.isNotEmpty()) {
-                    item(key = "recent-h") {
-                        SectionHeader(stringResource(R.string.home_recently_played), action = stringResource(R.string.see_all),
-                            onAction = { category = HomeCategory.Recent })
-                    }
-                    item(key = "recent") { CompactRowGrid(recent, { i -> app.play(recent, i, resume = true) }, { sheetFor = it }) }
                 }
 
                 item(key = "loved-h") { SectionHeader(stringResource(R.string.home_well_loved)) }
@@ -284,23 +275,7 @@ fun HomeScreen(
                 }
             }
 
-            HomeCategory.Juz -> items(app.surahs.juz, key = { "j${it.juz}" }) { j ->
-                val s = app.surahs.get(j.surah)!!
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpenReader(j.surah, j.verse) }.padding(horizontal = Space.gutter, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SurahNumber(j.juz)
-                    Spacer(Modifier.width(Space.m))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.juz_n, j.juz), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.juz_starts, if (arabic) s.nameArabic else s.nameSimple, j.verse) + " · " +
-                            pluralStringResource(R.plurals.verses, j.verses, j.verses),
-                            style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary)
-                    }
-                    Text(s.nameArabic, style = RehlaType.surahNameSmall, color = Rehla.colors.textSecondary)
-                }
-            }
+            HomeCategory.Juz -> items(app.surahs.juz, key = { "j${it.juz}" }) { j -> JuzRow(j) { onOpenReader(j.surah, j.verse) } }
 
             HomeCategory.Recent -> {
                 if (recent.isEmpty()) item(key = "rc-empty") { EmptyStateText(stringResource(R.string.history_empty)) }
@@ -332,7 +307,7 @@ private fun featuredItems(featured: List<Reciter>, favIds: Set<String>, favSurah
     val surah = app.surahs.get(surahId)!!
     val out = mutableListOf<Featured>()
     out += Featured.SurahOfDay(
-        surahId, surah.nameArabic,
+        surahId, surah.nameArabic, surah.revelation == Revelation.Makkah,
         title = if (arabic) surah.nameArabic else surah.nameSimple,
         subtitle = stringResource(when {
             now.dayOfWeek == DayOfWeek.FRIDAY -> R.string.daily_kahf_body
@@ -395,7 +370,7 @@ private fun recommendations(featured: List<Reciter>, recent: List<Track>, day: I
     return out.toList()
 }
 
-private fun visibleCollections(reciters: List<Reciter>) = listOf(
+fun visibleCollections(reciters: List<Reciter>) = listOf(
     Collection.Haramain, Collection.Classical, Collection.Mujawwad, Collection.Muallim,
     Collection.Complete, Collection.OtherRiwayat, Collection.ShortSurahs,
 ).filter { it == Collection.ShortSurahs || it.reciters(reciters).isNotEmpty() }
@@ -403,38 +378,35 @@ private fun visibleCollections(reciters: List<Reciter>) = listOf(
 @Composable
 private fun Header(name: String, today: TodayInfo?, onOpenSettings: () -> Unit, onOpenPrayer: () -> Unit, onSearch: () -> Unit, onFavourites: () -> Unit) {
     val next = today?.next
-    Column(Modifier.statusBarsPadding().padding(start = Space.gutter, end = Space.xs, top = Space.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Avatar: the user's initial, or the Rehla wordmark when no name is set. Opens settings.
-            Surface(onClick = onOpenSettings, shape = CircleShape, color = Rehla.colors.highlight, modifier = Modifier.size(44.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (name.isNotBlank()) Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    else LogoArabic(16.dp)
-                }
-            }
-            Spacer(Modifier.width(Space.s))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.greeting_salam), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary)
-                Text(name.ifBlank { stringResource(R.string.greeting_welcome) }, style = MaterialTheme.typography.titleLarge, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            }
-            IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.cd_search)) }
-            IconButton(onClick = onFavourites) { Icon(Icons.Rounded.FavoriteBorder, stringResource(R.string.cd_favourites)) }
-        }
-        val prayerLine = next?.let {
-            val mins = Duration.between(Instant.now(), it.at).toMinutes().coerceAtLeast(0)
-            val p = stringResource(PrayerNotificationScheduler.prayerLabel(it.prayer))
-            if (mins < 60) stringResource(R.string.home_prayer_in_minutes, p, mins.toInt())
-            else stringResource(R.string.home_prayer_in_hours, p, (mins / 60).toInt(), (mins % 60).toInt())
-        }
-        Row(Modifier.padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
-            today?.let { Text(hijriText(it.hijri), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent) }
-            if (prayerLine != null) {
-                Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textTertiary)
-                Text(prayerLine, style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary,
-                    modifier = Modifier.clickable(onClick = onOpenPrayer))
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(
+        Modifier.statusBarsPadding().padding(start = Space.gutter, end = Space.xs, top = Space.xs).height(56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Avatar: the user's initial, or the Rehla wordmark when no name is set. Opens settings.
+        Surface(onClick = onOpenSettings, shape = CircleShape, color = Rehla.colors.highlight, modifier = Modifier.size(40.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                if (name.isNotBlank()) Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                else LogoArabic(14.dp)
             }
         }
+        Spacer(Modifier.width(Space.s))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.greeting_salam), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary, maxLines = 1)
+            Text(name.ifBlank { stringResource(R.string.greeting_welcome) }, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+        }
+        // Next prayer as a compact pill; the full schedule is one tap away.
+        if (next != null) {
+            val time = formatTime(next.at, false, context.resources.configuration.locales[0])
+            Surface(onClick = onOpenPrayer, shape = Radius.pill, color = Rehla.colors.card, border = androidx.compose.foundation.BorderStroke(1.dp, Rehla.colors.border)) {
+                Text(stringResource(PrayerNotificationScheduler.prayerLabel(next.prayer)) + " " + time,
+                    style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+            }
+        }
+        IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.cd_search)) }
+        IconButton(onClick = onFavourites) { Icon(Icons.Rounded.FavoriteBorder, stringResource(R.string.cd_favourites)) }
     }
 }
 
@@ -452,19 +424,28 @@ private fun SurahTile(id: Int, onClick: () -> Unit) {
     }
 }
 
+fun collectionMotif(c: Collection) = when (c) {
+    Collection.Haramain -> CollectionMotif.Arcade
+    Collection.Classical -> CollectionMotif.Grooves
+    Collection.Mujawwad -> CollectionMotif.Ribbons
+    Collection.Muallim -> CollectionMotif.Ruled
+    Collection.Complete -> CollectionMotif.Juz
+    Collection.OtherRiwayat -> CollectionMotif.Interlace
+    Collection.ShortSurahs -> CollectionMotif.Stars
+    Collection.Featured -> CollectionMotif.Mihrab
+}
+
+/** Square collection cover with title and count beneath, like an album. */
 @Composable
-private fun CollectionCard(c: Collection, reciters: List<Reciter>, onClick: () -> Unit) {
+fun CollectionCard(c: Collection, reciters: List<Reciter>, onClick: () -> Unit) {
     val count = if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size
-    Column(
-        Modifier.width(196.dp).height(124.dp).clip(Radius.m)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(artTone(c.ordinal * 2 + 1), MaterialTheme.colorScheme.surfaceContainerLow)))
-            .pressable(onClick = onClick).padding(Space.m),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(stringResource(collectionTitle(c)), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+    Column(Modifier.width(140.dp).clip(Radius.s).pressable(onClick = onClick)) {
+        CollectionArt(collectionMotif(c), c.ordinal + 1, Modifier.size(140.dp).clip(Radius.s))
+        Spacer(Modifier.height(Space.xs))
+        Text(stringResource(collectionTitle(c)), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
             if (c == Collection.ShortSurahs) pluralStringResource(R.plurals.surahs, count, count) else pluralStringResource(R.plurals.reciters, count, count),
-            style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent,
+            style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary,
         )
     }
 }
@@ -472,11 +453,14 @@ private fun CollectionCard(c: Collection, reciters: List<Reciter>, onClick: () -
 @Composable
 private fun CollectionWideCard(c: Collection, reciters: List<Reciter>, onClick: () -> Unit) {
     val count = if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size
-    Column(
+    Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = 6.dp).clip(Radius.m)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(artTone(c.ordinal * 2 + 1), MaterialTheme.colorScheme.surfaceContainerLow)))
-            .pressable(onClick = onClick).padding(Space.m),
+            .pressable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        CollectionArt(collectionMotif(c), c.ordinal + 1, Modifier.size(88.dp).clip(Radius.s))
+        Spacer(Modifier.width(Space.m))
+        Column(Modifier.weight(1f)) {
         Text(stringResource(collectionTitle(c)), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(collectionDescription(c)), style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary,
             modifier = Modifier.padding(top = 2.dp))
@@ -484,15 +468,16 @@ private fun CollectionWideCard(c: Collection, reciters: List<Reciter>, onClick: 
             if (c == Collection.ShortSurahs) pluralStringResource(R.plurals.surahs, count, count) else pluralStringResource(R.plurals.reciters, count, count),
             style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accent, modifier = Modifier.padding(top = Space.xs),
         )
+        }
     }
 }
 
 @Composable
 private fun PlaylistCard(name: String, seed: Int, onClick: () -> Unit) {
+    val app = LocalApp.current
+    val items by app.playlistSurahs(seed.toLong()).collectAsState(initial = emptyList())
     Column(Modifier.width(132.dp).clip(Radius.s).pressable(onClick = onClick)) {
-        Box(Modifier.size(132.dp).clip(Radius.s).background(artTone(seed + 3)), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = Rehla.colors.accent, modifier = Modifier.size(36.dp))
-        }
+        PlaylistArt(items.map { id -> id to (app.surahs.get(id)?.revelation == Revelation.Makkah) }, seed, Modifier.size(132.dp).clip(Radius.s))
         Spacer(Modifier.height(Space.xs))
         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -577,12 +562,12 @@ fun ReciterRow(reciters: List<Reciter>, onOpen: (String) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         items(reciters, key = { it.id }) { r ->
             Column(
-                Modifier.width(104.dp).clip(MaterialTheme.shapes.medium).pressable { onOpen(r.id) }.padding(vertical = Space.xxs),
+                Modifier.width(80.dp).clip(MaterialTheme.shapes.medium).pressable { onOpen(r.id) }.padding(vertical = Space.xxs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ReciterAvatar(r, 96.dp)
+                ReciterAvatar(r, 72.dp)
                 Spacer(Modifier.height(Space.xs))
-                Text(r.name(arabic), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                Text(r.name(arabic), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
@@ -602,3 +587,84 @@ private fun ReciterRowPlaceholder() {
     }
 }
 
+
+/**
+ * Quick access: up to six compact tiles for picking up where you left off.
+ * The track already in the mini-player is left out, so the two never compete.
+ */
+@Composable
+private fun QuickAccessGrid(
+    recent: List<Track>, current: Track?, lastProgress: app.rehla.data.local.ProgressEntity?,
+    readingSurah: Int?, readingVerse: Int,
+    onPlay: (Track) -> Unit, onRead: (Int, Int) -> Unit, onOpenSurah: (Int) -> Unit, onLongClick: (Track) -> Unit,
+) {
+    val app = LocalApp.current
+    val catalog by app.catalog.collectAsState()
+    val arabic = isArabicUi()
+    data class Tile(val key: String, val surah: Int, val title: String, val subtitle: String, val progress: Float?, val reading: Boolean, val track: Track?)
+    val tiles = buildList {
+        if (readingSurah != null) app.surahs.get(readingSurah)?.let { s ->
+            add(Tile("read", s.id, if (arabic) s.nameArabic else s.nameSimple, stringResource(R.string.quick_reading, readingVerse), null, true, null))
+        }
+        val tracks = recent.filter { it != current }
+        val src = tracks.ifEmpty { WellLovedSurahs.take(6).mapNotNull { id -> app.preferredRecording(id)?.let { Track(it.id, id) } } }
+        src.forEach { t ->
+            val s = app.surahs.get(t.surahId) ?: return@forEach
+            val reciter = catalog?.recordings?.get(t.recordingId)?.let { catalog?.byId?.get(it.reciterId) }
+            val p = lastProgress?.takeIf { it.recordingId == t.recordingId && it.surahId == t.surahId && it.durationMs > 0 }
+                ?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
+            add(Tile(t.key, s.id, if (arabic) s.nameArabic else s.nameSimple, reciter?.name(arabic).orEmpty(), p, false, t))
+        }
+    }.take(6).let { if (it.size > 1 && it.size % 2 == 1) it.dropLast(1) else it } // keep the grid even
+    if (tiles.isEmpty()) return
+    Column(Modifier.padding(horizontal = Space.gutter).padding(top = Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                row.forEach { t ->
+                    Surface(shape = Radius.xs, color = Rehla.colors.card,
+                        modifier = Modifier.weight(1f).height(56.dp).clip(Radius.xs)
+                            .pressable(onLongClick = t.track?.let { { onLongClick(it) } }) {
+                                if (t.reading) onRead(t.surah, readingVerse) else t.track?.let(onPlay) ?: onOpenSurah(t.surah)
+                            }) {
+                        Box {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (t.reading) ReadAlongArt(t.surah, Modifier.size(56.dp))
+                                else SurahArtwork(t.surah, Modifier.size(56.dp), nameSize = 13)
+                                Column(Modifier.weight(1f).padding(horizontal = Space.s)) {
+                                    Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(t.subtitle, style = MaterialTheme.typography.labelSmall, color = Rehla.colors.textSecondary, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (t.progress != null) Box(Modifier.align(Alignment.BottomStart).padding(start = 56.dp).fillMaxWidth().height(2.dp).background(Rehla.colors.border)) {
+                                Box(Modifier.fillMaxWidth(t.progress).height(2.dp).background(Rehla.colors.playing))
+                            }
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun JuzRow(j: app.rehla.data.repo.SurahRepository.Juz, onOpen: () -> Unit) {
+    val app = LocalApp.current
+    val arabic = isArabicUi()
+    val s = app.surahs.get(j.surah) ?: return
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = Space.gutter, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SurahNumber(j.juz)
+        Spacer(Modifier.width(Space.m))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.juz_n, j.juz), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.juz_starts, if (arabic) s.nameArabic else s.nameSimple, j.verse) + " · " +
+                pluralStringResource(R.plurals.verses, j.verses, j.verses),
+                style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary)
+        }
+        Text(s.nameArabic, style = RehlaType.surahNameSmall, color = Rehla.colors.textSecondary)
+    }
+}

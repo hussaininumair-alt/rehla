@@ -42,6 +42,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.rehla.R
+import app.rehla.core.artwork.ReciterArt
+import app.rehla.core.designsystem.Radius
+import androidx.compose.ui.draw.clip
 import app.rehla.core.designsystem.FavoriteButton
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
@@ -98,19 +101,21 @@ fun ReciterScreen(
 
         LazyColumn(state = list, contentPadding = contentPadding) {
             item(key = "hero") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ReciterAvatar(reciter, 132.dp)
-                    Spacer(Modifier.height(Space.m))
-                    Text(reciter.name(arabic), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                Column(Modifier.fillMaxWidth()) {
+                    // Banner: mihrab artwork with the name set over it.
+                    val initial = reciter.nameAr.split(' ').lastOrNull()?.removePrefix("ال")?.take(1).orEmpty()
+                    ReciterArt(reciter.id.hashCode(), initial, Modifier.fillMaxWidth().height(200.dp).padding(horizontal = Space.gutter).clip(Radius.l), 64)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(top = Space.m), horizontalAlignment = Alignment.Start) {
+                    Text(reciter.name(arabic), style = MaterialTheme.typography.headlineMedium)
                     val other = if (arabic) reciter.nameEn else reciter.nameAr
-                    if (other.isNotBlank()) Text(other, style = MaterialTheme.typography.titleMedium, color = Rehla.colors.textSecondary, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(Space.xs))
+                    if (other.isNotBlank()) Text(other, style = MaterialTheme.typography.titleMedium, color = Rehla.colors.textSecondary)
+                    Spacer(Modifier.height(Space.xxs))
                     Text(
                         pluralStringResource(R.plurals.recordings, reciter.recordings.size, reciter.recordings.size) + "  ·  " +
                             pluralStringResource(R.plurals.surahs, reciter.surahCount, reciter.surahCount),
                         style = MaterialTheme.typography.labelLarge, color = Rehla.colors.textTertiary,
                     )
-                    Spacer(Modifier.height(Space.l))
+                    Spacer(Modifier.height(Space.m))
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         PrimaryButton(stringResource(R.string.action_play_all), { app.play(tracks) }, icon = Icons.Rounded.PlayArrow)
                         if (canDownload) {
@@ -121,6 +126,7 @@ fun ReciterScreen(
                         }
                     }
                 }
+            }
             }
             if (reciter.recordings.size > 1) {
                 item(key = "recs") {

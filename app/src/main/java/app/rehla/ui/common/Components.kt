@@ -97,7 +97,7 @@ fun SectionHeader(
     onAction: (() -> Unit)? = null,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.xs, top = Space.l, bottom = Space.xs),
+        modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.xxs, top = 20.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -108,7 +108,7 @@ fun SectionHeader(
             TextButton(onClick = onAction) {
                 Text(action, style = MaterialTheme.typography.labelLarge, color = Rehla.colors.textSecondary)
             }
-        } else Spacer(Modifier.height(40.dp))
+        } else Spacer(Modifier.height(36.dp))
     }
 }
 

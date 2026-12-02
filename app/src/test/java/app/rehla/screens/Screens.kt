@@ -138,4 +138,6 @@ class Screens : ScreenshotBase() {
 
     private fun settingsVm() = app.rehla.ui.settings.SettingsViewModel(settings,
         app.rehla.download.DownloadRepository(ApplicationProvider.getApplicationContext(), db.downloadDao(), vm.catalogRepo, settings))
+
+    @Test fun exploreSurahs() = shot("32_explore_surah_list") { ExploreScreen(pad, {}, {}, initialTab = app.rehla.ui.explore.ExploreTab.Surahs) }
 }

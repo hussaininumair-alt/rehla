@@ -341,6 +341,14 @@
     <string name="your_name">اسمك</string>
     <string name="cd_search">بحث</string>
     <string name="cd_favourites">المفضلة</string>
+    <string name="quick_reading">قراءة · الآية %1$d</string>
+    <string name="playing_from">يُشغَّل من</string>
+    <string name="tab_browse">تصفّح</string>
+    <string name="surahs_makki">السور المكية</string>
+    <string name="surahs_madani">السور المدنية</string>
+    <string name="order_mushaf">ترتيب المصحف</string>
+    <string name="order_revelation">ترتيب النزول</string>
+    <string name="see_all_114">كل السور</string>
     <string name="cd_back">رجوع</string>
     <string name="cd_more">خيارات أخرى</string>
     <string name="cd_clear_search">مسح البحث</string>

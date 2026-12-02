@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.rehla.R
+import app.rehla.core.artwork.PlaylistArt
+import app.rehla.data.model.Revelation
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
 import app.rehla.data.local.DownloadStatus
@@ -120,7 +122,18 @@ fun LibraryScreen(
         }
         items(playlists, key = { it.id }) { p ->
             val n = counts[p.id] ?: 0
-            LibraryEntry(Icons.AutoMirrored.Rounded.QueueMusic, p.name, pluralStringResource(R.plurals.recitations, n, n)) { onOpenPlaylist(p.id) }
+            val surahs by app.playlistSurahs(p.id).collectAsState(initial = emptyList())
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenPlaylist(p.id) }.padding(horizontal = Space.gutter, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlaylistArt(surahs.map { it to (app.surahs.get(it)?.revelation == Revelation.Makkah) }, p.id.toInt(), Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
+                Spacer(Modifier.width(Space.m))
+                Column(Modifier.weight(1f)) {
+                    Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(pluralStringResource(R.plurals.recitations, n, n), style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary)
+                }
+            }
         }
 
         if (recent.isNotEmpty()) {

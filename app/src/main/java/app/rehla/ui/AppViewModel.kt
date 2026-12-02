@@ -159,6 +159,9 @@ class AppViewModel @Inject constructor(
         message(R.string.msg_playlist_created, name)
     }
 
+    /** First Surahs of a playlist, for its cover mosaic. */
+    fun playlistSurahs(id: Long) = library.playlistItems(id).map { l -> l.map { it.surahId }.distinct().take(4) }
+
     fun setUserName(name: String) = viewModelScope.launch { settingsRepo.setUserName(name) }
 
     fun setDefault(recordingId: String?) = viewModelScope.launch { settingsRepo.setDefaultRecording(recordingId) }

@@ -148,7 +148,7 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
                             onOpenFavourites = { nav.navigateTab(LibraryRoute) },
                             onOpenPlaylist = { nav.navigate(PlaylistRoute(it)) })
                     }
-                    composable<ExploreRoute> { ExploreScreen(bottomInset, openSurah, openReciter) }
+                    composable<ExploreRoute> { ExploreScreen(bottomInset, openSurah, openReciter, onOpenCollection = { nav.navigate(CollectionRoute(it.name)) }, onOpenReader = { s, v -> nav.navigate(ReaderRoute(s, v)) }) }
                     composable<LibraryRoute> {
                         LibraryScreen(bottomInset,
                             onOpenDownloads = { nav.navigate(DownloadsRoute) }, onOpenPlaylist = { nav.navigate(PlaylistRoute(it)) },
@@ -193,7 +193,10 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
 
         AnimatedVisibility(
             visible = playerOpen && hasMini,
-            enter = slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+            // Rises from the mini-player's position and settles to full size.
+            enter = slideInVertically(tween(360, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220)) +
+                androidx.compose.animation.scaleIn(tween(360, easing = FastOutSlowInEasing), initialScale = 0.94f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)),
             exit = slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
         ) {
             PlayerScreen(onCollapse = { playerOpen = false }, onOpenReciter = { playerOpen = false; nav.navigate(ReciterRoute(it)) },

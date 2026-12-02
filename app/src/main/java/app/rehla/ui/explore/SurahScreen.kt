@@ -46,6 +46,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rehla.R
+import app.rehla.data.repo.Curation
+import app.rehla.core.artwork.SurahArt
+import app.rehla.core.designsystem.Radius
 import app.rehla.core.designsystem.FavoriteButton
 import app.rehla.core.designsystem.QuranLarge
 import app.rehla.core.designsystem.Rehla
@@ -83,8 +86,13 @@ fun SurahScreen(
     var filter by rememberSaveable { mutableStateOf("") }
     var sheet by remember { mutableStateOf<Track?>(null) }
 
-    val available: List<Pair<Reciter, Recording>> = remember(catalog, id) {
-        catalog?.reciters.orEmpty().flatMap { r -> r.recordings.filter { it.has(id) }.map { r to it } }
+    val favReciters by app.favoriteReciters.collectAsState()
+    // Your reciters first, then featured ones, then everyone else alphabetically.
+    val available: List<Pair<Reciter, Recording>> = remember(catalog, id, favReciters) {
+        val all = catalog?.reciters.orEmpty()
+        val featured = Curation.match(all, Curation.featured).mapIndexed { i, r -> r.id to i }.toMap()
+        all.flatMap { r -> r.recordings.filter { it.has(id) }.map { r to it } }
+            .sortedWith(compareBy({ if (it.first.id in favReciters) 0 else if (it.first.id in featured) 1 else 2 }, { featured[it.first.id] ?: 0 }))
     }
     val shown = remember(available, filter) { available.filter { it.first.matches(filter) } }
     val preferred = remember(catalog, id) { app.preferredRecording(id) }
@@ -99,7 +107,9 @@ fun SurahScreen(
         LazyColumn(state = list, contentPadding = contentPadding) {
             item(key = "hero") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(surah.nameArabic, style = QuranLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+                    SurahArt(surah.id, surah.revelation == Revelation.Makkah, Modifier.fillMaxWidth().height(200.dp),
+                        name = surah.nameArabic, nameSize = 52, shape = Radius.l)
+                    Spacer(Modifier.height(Space.m))
                     if (!arabic) {
                         Text(surah.nameSimple, style = MaterialTheme.typography.headlineMedium)
                         Text(surah.nameTranslated, style = MaterialTheme.typography.bodyLarge, color = Rehla.colors.textSecondary)

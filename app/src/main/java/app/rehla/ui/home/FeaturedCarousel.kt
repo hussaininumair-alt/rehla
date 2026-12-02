@@ -40,6 +40,10 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import app.rehla.core.designsystem.AmiriQuran
+import app.rehla.core.artwork.SurahArt
+import app.rehla.core.artwork.CollectionArt
+import app.rehla.core.artwork.CollectionMotif
+import app.rehla.core.artwork.ReadAlongArt
 import app.rehla.core.designsystem.FavoriteButton
 import app.rehla.core.designsystem.Radius
 import app.rehla.core.designsystem.Rehla
@@ -57,7 +61,7 @@ sealed interface Featured {
     val title: String
     val subtitle: String
     val meta: String
-    data class SurahOfDay(val surahId: Int, val nameArabic: String, override val title: String, override val subtitle: String, override val meta: String,
+    data class SurahOfDay(val surahId: Int, val nameArabic: String, val makki: Boolean, override val title: String, override val subtitle: String, override val meta: String,
                           val favourite: Boolean) : Featured
     data class ReciterSpot(val reciter: Reciter, override val title: String, override val subtitle: String, override val meta: String,
                            val favourite: Boolean) : Featured
@@ -85,7 +89,7 @@ fun FeaturedCarousel(
             state = pager,
             contentPadding = PaddingValues(horizontal = Space.gutter),
             pageSpacing = Space.s,
-            modifier = Modifier.fillMaxWidth().height(Size.featuredHeight),
+            modifier = Modifier.fillMaxWidth().height(168.dp),
         ) { page ->
             val item = items[page]
             // Neighbouring cards sit slightly smaller and dimmer, so the focused one leads.
@@ -93,34 +97,42 @@ fun FeaturedCarousel(
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer { val s = lerp(1f, 0.94f, offset); scaleY = s; alpha = lerp(1f, 0.7f, offset) }
-                    .clip(Radius.l)
+                    .clip(Radius.m)
                     .pressable { onOpen(item) },
             ) {
                 when (item) {
-                    is Featured.SurahOfDay -> SurahOfDayArt(item)
-                    is Featured.ReciterSpot -> ReciterArt(item)
-                    is Featured.Imams -> ImamsArt(item)
-                    is Featured.ReadAlong -> ReadAlongArt(item)
-                    is Featured.JuzAmma -> JuzAmmaArt()
-                }
-                CardText(item, Modifier.align(Alignment.BottomStart))
-                Row(Modifier.align(Alignment.BottomEnd).padding(Space.m), verticalAlignment = Alignment.CenterVertically) {
-                    val fav = when (item) { is Featured.SurahOfDay -> item.favourite; is Featured.ReciterSpot -> item.favourite; else -> null }
-                    if (fav != null) {
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            androidx.compose.material3.LocalContentColor provides CardInk,
-                        ) {
-                            androidx.compose.material3.MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = CardInk, primary = RehlaPalette.Pink)) {
-                                FavoriteButton(fav, { onFavourite(item) }, if (fav) favouriteLabel.second else favouriteLabel.first)
-                            }
+                    is Featured.SurahOfDay -> SurahArt(item.surahId, item.makki, Modifier.fillMaxSize()) {
+                        Text(item.nameArabic, fontFamily = AmiriQuran, fontSize = 46.sp, lineHeight = 80.sp, color = CardInk, maxLines = 1,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(end = Space.l, top = Space.xxs))
+                    }
+                    is Featured.ReciterSpot -> Box(Modifier.fillMaxSize()) {
+                        CollectionArt(CollectionMotif.Mihrab, item.reciter.id.hashCode(), Modifier.fillMaxSize())
+                        ReciterAvatar(item.reciter, 104.dp, Modifier.align(Alignment.CenterEnd).padding(end = Space.l, bottom = Space.m))
+                    }
+                    is Featured.Imams -> Box(Modifier.fillMaxSize()) {
+                        CollectionArt(CollectionMotif.Arcade, 1, Modifier.fillMaxSize())
+                        Row(Modifier.align(Alignment.TopEnd).padding(top = Space.m, end = Space.m), horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
+                            item.reciters.take(4).forEach { r -> ReciterAvatar(r, 44.dp) }
                         }
                     }
-                    Spacer(Modifier.width(Space.xxs))
+                    is Featured.ReadAlong -> ReadAlongArt(4, Modifier.fillMaxSize())
+                    is Featured.JuzAmma -> CollectionArt(CollectionMotif.Stars, 7, Modifier.fillMaxSize())
+                }
+                // Scrim keeps text legible over any artwork.
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                    0f to RehlaPalette.Plum.copy(alpha = 0.78f), 0.55f to RehlaPalette.Plum.copy(alpha = 0.15f), 1f to Color.Transparent)))
+                CardText(item, Modifier.align(Alignment.BottomStart))
+                Row(Modifier.align(Alignment.BottomEnd).padding(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    val fav = when (item) { is Featured.SurahOfDay -> item.favourite; is Featured.ReciterSpot -> item.favourite; else -> null }
+                    if (fav != null) {
+                        androidx.compose.material3.MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = CardInk, primary = RehlaPalette.Pink)) {
+                            FavoriteButton(fav, { onFavourite(item) }, if (fav) favouriteLabel.second else favouriteLabel.first, size = 20.dp)
+                        }
+                    }
                     androidx.compose.material3.Surface(onClick = { onPlay(item) }, shape = androidx.compose.foundation.shape.CircleShape,
-                        color = CardInk, modifier = Modifier.size(48.dp)) {
+                        color = CardInk, modifier = Modifier.size(40.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, null,
-                                tint = RehlaPalette.Plum, modifier = Modifier.size(26.dp))
+                            androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, null, tint = RehlaPalette.Plum, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -139,75 +151,11 @@ fun FeaturedCarousel(
 
 @Composable
 private fun CardText(item: Featured, modifier: Modifier) {
-    Column(modifier.padding(start = Space.l, end = 120.dp, bottom = Space.l)) {
+    Column(modifier.padding(start = Space.m, end = 104.dp, bottom = Space.m).width(220.dp)) {
         Text(item.meta.uppercase(), style = MaterialTheme.typography.labelSmall, color = RehlaPalette.Pink, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Text(item.title, style = MaterialTheme.typography.headlineSmall, color = CardInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        Text(item.title, style = MaterialTheme.typography.titleLarge, color = CardInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = CardMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
-private fun plumField(a: Long, b: Long) = Brush.linearGradient(listOf(Color(a), Color(b)), start = Offset.Zero, end = Offset.Infinite)
-
-/** Calligraphic Surah name, large and cropped by the card edge, over concentric arcs. */
-@Composable
-private fun BoxScope.SurahOfDayArt(item: Featured.SurahOfDay) {
-    Box(Modifier.fillMaxSize().background(plumField(0xFF4A1D3F, 0xFF2A0F24)))
-    Canvas(Modifier.fillMaxSize()) {
-        val c = Offset(size.width * 0.82f, size.height * 0.32f)
-        for (i in 1..5) drawCircle(RehlaPalette.Pink.copy(alpha = 0.10f + 0.02f * i), radius = size.height * 0.16f * i, center = c, style = Stroke(1.dp.toPx()))
-    }
-    Text(item.nameArabic, fontFamily = AmiriQuran, fontSize = 64.sp, lineHeight = 110.sp, color = CardInk.copy(alpha = 0.92f),
-        maxLines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(top = Space.xxs, end = Space.l))
-}
-
-/** A large monogram bleeding off the left edge, with the reciter's name at the bottom. */
-@Composable
-private fun BoxScope.ReciterArt(item: Featured.ReciterSpot) {
-    Box(Modifier.fillMaxSize().background(plumField(0xFF331529, 0xFF5C2A4C)))
-    Box(Modifier.align(Alignment.TopEnd).offset(x = 36.dp, y = (-36).dp)) {
-        ReciterAvatar(item.reciter, 190.dp)
-    }
-}
-
-/** Overlapping monograms of the imams, like a row of faces. */
-@Composable
-private fun BoxScope.ImamsArt(item: Featured.Imams) {
-    Box(Modifier.fillMaxSize().background(plumField(0xFF2A0F24, 0xFF4A1D3F)))
-    Row(Modifier.align(Alignment.TopEnd).padding(top = Space.l, end = Space.l), horizontalArrangement = Arrangement.spacedBy((-18).dp)) {
-        item.reciters.take(4).forEach { r -> ReciterAvatar(r, 64.dp) }
-    }
-}
-
-/** A verse framed like a page, with a highlight bar standing for read-along. */
-@Composable
-private fun BoxScope.ReadAlongArt(item: Featured.ReadAlong) {
-    Box(Modifier.fillMaxSize().background(plumField(0xFF3A1632, 0xFF1F0B1A)))
-    Column(Modifier.align(Alignment.TopEnd).padding(top = Space.l, end = Space.l).width(190.dp), horizontalAlignment = Alignment.End) {
-        Box(Modifier.fillMaxWidth().clip(Radius.xs).background(RehlaPalette.Pink.copy(alpha = 0.18f)).padding(horizontal = Space.xs)) {
-            Text(item.verse, fontFamily = AmiriQuran, fontSize = 20.sp, lineHeight = 36.sp, color = CardInk, maxLines = 1,
-                modifier = Modifier.align(Alignment.CenterEnd))
-        }
-        Spacer(Modifier.height(6.dp))
-        repeat(2) { Box(Modifier.padding(top = 8.dp).height(6.dp).fillMaxWidth(if (it == 0) 0.9f else 0.6f).clip(Radius.pill).background(CardMuted.copy(alpha = 0.25f))) }
-    }
-}
-
-/** A field of hairline stars, one for each short Surah. */
-@Composable
-private fun BoxScope.JuzAmmaArt() {
-    Box(Modifier.fillMaxSize().background(plumField(0xFF43203B, 0xFF241021)))
-    Canvas(Modifier.fillMaxHeight().width(200.dp).align(Alignment.TopEnd)) {
-        val cols = 6; val rows = 5; val cell = size.width / cols
-        for (r in 0 until rows) for (c in 0 until cols) {
-            val idx = r * cols + c
-            if (idx >= 37) continue // An-Naba' to An-Nas
-            val center = Offset(cell * (c + 0.5f), cell * (r + 0.6f))
-            val s = cell * 0.42f
-            val stroke = Stroke(0.8.dp.toPx())
-            val col = RehlaPalette.Pink.copy(alpha = 0.18f + 0.6f * (idx / 37f) * (idx % 7 == 0).let { if (it) 1f else 0.4f })
-            drawRect(col, Offset(center.x - s / 2, center.y - s / 2), GSize(s, s), style = stroke)
-            rotate(45f, center) { drawRect(col, Offset(center.x - s / 2, center.y - s / 2), GSize(s, s), style = stroke) }
-        }
-    }
-}

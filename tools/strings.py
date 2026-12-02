@@ -283,6 +283,12 @@ S = {  # key: (English, Arabic)
  'onboarding_name_hint': ('Your name', 'اسمك'),
  'your_name': ('Your name', 'اسمك'),
  'cd_search': ('Search', 'بحث'), 'cd_favourites': ('Favourites', 'المفضلة'),
+ 'quick_reading': ('Reading · verse %1$d', 'قراءة · الآية %1$d'),
+ 'playing_from': ('Playing from', 'يُشغَّل من'),
+ 'tab_browse': ('Browse', 'تصفّح'),
+ 'surahs_makki': ('Makki Surahs', 'السور المكية'), 'surahs_madani': ('Madani Surahs', 'السور المدنية'),
+ 'order_mushaf': ('Mushaf order', 'ترتيب المصحف'), 'order_revelation': ('Revelation order', 'ترتيب النزول'),
+ 'see_all_114': ('All 114', 'كل السور'),
  # Accessibility
  'cd_back': ('Back', 'رجوع'), 'cd_more': ('More options', 'خيارات أخرى'), 'cd_clear_search': ('Clear search', 'مسح البحث'),
  'cd_play': ('Play', 'تشغيل'), 'cd_pause': ('Pause', 'إيقاف مؤقت'), 'cd_resume': ('Resume', 'متابعة'),
