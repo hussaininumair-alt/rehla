@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.rehla.R
+import app.rehla.core.designsystem.FavoriteButton
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
 import app.rehla.data.local.DownloadStatus
@@ -77,15 +78,13 @@ fun ReciterScreen(
     var sheet by remember { mutableStateOf<Track?>(null) }
     var confirmAll by remember { mutableStateOf(false) }
 
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrolled by remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        BackTopBar(onBack = onBack) {
+        BackTopBar(title = reciter?.name(arabic).orEmpty(), onBack = onBack, scrolled = scrolled) {
             if (reciter != null) {
                 val fav = reciter.id in favs
-                IconButton(onClick = { app.toggleFavoriteReciter(reciter.id) }) {
-                    Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        stringResource(if (fav) R.string.action_unfavourite else R.string.action_favourite),
-                        tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                }
+                FavoriteButton(fav, { app.toggleFavoriteReciter(reciter.id) }, stringResource(if (fav) R.string.action_unfavourite else R.string.action_favourite))
             }
         }
         if (reciter == null) {
@@ -97,7 +96,7 @@ fun ReciterScreen(
         val canDownload = app.canDownload(recording.id)
         val downloadedCount = tracks.count { downloads[it.key]?.status == DownloadStatus.Completed }
 
-        LazyColumn(contentPadding = contentPadding) {
+        LazyColumn(state = list, contentPadding = contentPadding) {
             item(key = "hero") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
                     ReciterAvatar(reciter, 132.dp)

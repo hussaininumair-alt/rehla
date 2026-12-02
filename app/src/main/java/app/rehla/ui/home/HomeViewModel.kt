@@ -21,6 +21,8 @@ import javax.inject.Inject
 
 data class NextPrayer(val prayer: PrayerName, val at: Instant)
 
+data class TodayInfo(val hijri: app.rehla.prayer.HijriDate, val next: NextPrayer?)
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     library: LibraryRepository,
@@ -33,7 +35,11 @@ class HomeViewModel @Inject constructor(
 
     private val minuteTicker = flow { while (true) { emit(Instant.now()); delay(30_000) } }
 
-    val nextPrayer: StateFlow<NextPrayer?> = combine(settings.settings, minuteTicker) { s, now ->
-        PrayerCalculator.next(s.prayer, now, ZoneId.systemDefault())?.let { NextPrayer(it.first, it.second) }
+    val today: StateFlow<TodayInfo?> = combine(settings.settings, minuteTicker) { s, now ->
+        val zone = ZoneId.systemDefault()
+        TodayInfo(
+            hijri = PrayerCalculator.hijri(java.time.LocalDate.ofInstant(now, zone), s.prayer.hijriOffsetDays),
+            next = PrayerCalculator.next(s.prayer, now, zone)?.let { NextPrayer(it.first, it.second) },
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

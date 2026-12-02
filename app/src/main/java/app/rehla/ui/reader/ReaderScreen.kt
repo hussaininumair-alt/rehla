@@ -172,8 +172,8 @@ fun ReaderScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            val title by remember { derivedStateOf { if (list.firstVisibleItemIndex > 0) surahName else "" } }
-            BackTopBar(title = title, onBack = onBack) {
+            val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+            BackTopBar(title = surahName, onBack = onBack, scrolled = scrolled) {
                 IconButton(onClick = { showDisplay = true }) { Icon(Icons.Rounded.TextFields, stringResource(R.string.reader_display)) }
             }
             if (s == null) { ReaderPlaceholder(); return@Column }

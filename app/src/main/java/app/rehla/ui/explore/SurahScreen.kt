@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rehla.R
+import app.rehla.core.designsystem.FavoriteButton
 import app.rehla.core.designsystem.QuranLarge
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
@@ -88,16 +89,14 @@ fun SurahScreen(
     val shown = remember(available, filter) { available.filter { it.first.matches(filter) } }
     val preferred = remember(catalog, id) { app.preferredRecording(id) }
 
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrolled by remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        BackTopBar(onBack = onBack) {
+        BackTopBar(title = if (isArabicUi()) surah.nameArabic else surah.nameSimple, onBack = onBack, scrolled = scrolled) {
             val fav = id in favs
-            IconButton(onClick = { app.toggleFavoriteSurah(id) }) {
-                Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    stringResource(if (fav) R.string.action_unfavourite else R.string.action_favourite),
-                    tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            }
+            FavoriteButton(fav, { app.toggleFavoriteSurah(id) }, stringResource(if (fav) R.string.action_unfavourite else R.string.action_favourite))
         }
-        LazyColumn(contentPadding = contentPadding) {
+        LazyColumn(state = list, contentPadding = contentPadding) {
             item(key = "hero") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(surah.nameArabic, style = QuranLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)

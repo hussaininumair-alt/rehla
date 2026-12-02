@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rehla.R
+import app.rehla.core.designsystem.PlayPauseIcon
 import app.rehla.core.designsystem.AmiriQuran
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
@@ -89,8 +90,8 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
                     if (state.isBuffering && !state.isPlaying) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
                     } else {
-                        Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            stringResource(if (state.isPlaying) R.string.cd_pause else R.string.cd_play), Modifier.size(30.dp))
+                        PlayPauseIcon(state.isPlaying,
+                            stringResource(if (state.isPlaying) R.string.cd_pause else R.string.cd_play), MaterialTheme.colorScheme.onSurface, 30.dp)
                     }
                 }
                 IconButton(onClick = { app.controller.next() }, enabled = state.hasNext) {

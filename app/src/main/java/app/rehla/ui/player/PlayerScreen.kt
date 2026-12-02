@@ -69,6 +69,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +82,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rehla.R
+import app.rehla.core.designsystem.reducedMotion
+import app.rehla.core.designsystem.rememberHaptics
+import app.rehla.core.designsystem.PlayPauseIcon
+import app.rehla.core.designsystem.FavoriteButton
 import app.rehla.core.designsystem.AmiriQuran
 import app.rehla.core.designsystem.Rehla
 import app.rehla.core.designsystem.Space
@@ -108,6 +118,8 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
     val rec = catalog?.recordings?.get(track.recordingId)
     val reciter = rec?.let { catalog?.byId?.get(it.reciterId) }
     val c = app.controller
+    val haptic = rememberHaptics()
+    val calm = reducedMotion()
 
     Box(
         Modifier.fillMaxSize()
@@ -144,13 +156,23 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                     label = "art",
                 ) { id ->
                     val s = app.surahs.get(id) ?: surah
+                    // A slow breath in the ring and glow while audio plays; still when paused or with reduced motion.
+                    val breath = rememberInfiniteTransition(label = "breath")
+                    val b by breath.animateFloat(0f, 1f, infiniteRepeatable(androidx.compose.animation.core.tween(4200), androidx.compose.animation.core.RepeatMode.Reverse), label = "b")
+                    val live by animateFloatAsState(if (state.isPlaying && !calm) 1f else 0f, androidx.compose.animation.core.tween(600), label = "live")
+                    val gold = Rehla.colors.accentGold
+                    Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth(if (compact) 0.72f else 1f).aspectRatio(1f).graphicsLayer { alpha = 0.55f * live }
+                        .background(Brush.radialGradient(listOf(gold.copy(alpha = 0.16f + 0.06f * b), Color.Transparent))))
                     Box(
                         Modifier.fillMaxWidth(if (compact) 0.72f else 1f).aspectRatio(1f).clip(RoundedCornerShape(24.dp))
                             .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.surfaceContainerHigh)))
                             .border(1.dp, Rehla.colors.hairline, RoundedCornerShape(24.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(Modifier.fillMaxWidth(0.62f).aspectRatio(1f).border(1.dp, Rehla.colors.accentGold.copy(alpha = 0.35f), CircleShape))
+                        Box(Modifier.fillMaxWidth(0.62f).aspectRatio(1f)
+                            .graphicsLayer { val k = 1f + 0.025f * b * live; scaleX = k; scaleY = k }
+                            .border(1.dp, gold.copy(alpha = 0.35f + 0.25f * b * live), CircleShape))
                         Text(s.nameArabic, fontFamily = AmiriQuran, fontSize = if (compact) 44.sp else 58.sp, lineHeight = 100.sp,
                             color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
                         Text(s.id.toString(), style = MaterialTheme.typography.labelLarge, color = Rehla.colors.accentGold,
@@ -161,6 +183,7 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                             style = MaterialTheme.typography.labelMedium, color = Rehla.colors.textSecondary,
                             modifier = Modifier.align(Alignment.BottomCenter).padding(Space.m),
                         )
+                    }
                     }
                 }
 
@@ -177,11 +200,8 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                         )
                     }
                     val fav = track in favs
-                    IconButton(onClick = { app.toggleFavoriteTrack(track) }) {
-                        Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            stringResource(if (fav) R.string.action_unfavourite else R.string.action_favourite),
-                            tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    }
+                    FavoriteButton(fav, { app.toggleFavoriteTrack(track) },
+                        stringResource(if (fav) R.string.action_unfavourite else R.string.action_favourite))
                     if (rec != null) DownloadButton(
                         state = downloads[track.key], allowed = app.canDownload(rec.id),
                         onDownload = { app.download(listOf(track)) }, onPause = { app.pauseDownload(track) },
@@ -196,12 +216,12 @@ fun PlayerScreen(onCollapse: () -> Unit, onOpenReciter: (String) -> Unit, onRead
                 Row(Modifier.fillMaxWidth().padding(vertical = Space.xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { c.seekBack() }) { Icon(Icons.Rounded.Replay10, stringResource(R.string.cd_back_10), Modifier.size(28.dp)) }
                     IconButton(onClick = { c.previous() }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.cd_previous), Modifier.size(36.dp)) }
-                    Surface(onClick = { c.togglePlay() }, shape = CircleShape, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(76.dp)) {
+                    Surface(onClick = { haptic(HapticFeedbackType.ContextClick); c.togglePlay() }, shape = CircleShape, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(76.dp)) {
                         Box(contentAlignment = Alignment.Center) {
                             if (state.isBuffering && !state.isPlaying) CircularProgressIndicator(Modifier.size(30.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.5.dp)
-                            else Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            else PlayPauseIcon(state.isPlaying,
                                 stringResource(if (state.isPlaying) R.string.cd_pause else R.string.cd_play),
-                                tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(40.dp))
+                                MaterialTheme.colorScheme.surface, 40.dp)
                         }
                     }
                     IconButton(onClick = { c.next() }, enabled = state.hasNext, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.cd_next), Modifier.size(36.dp)) }

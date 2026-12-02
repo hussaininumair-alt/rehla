@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.rehla.R
 import app.rehla.core.designsystem.AmiriQuran
 import app.rehla.core.designsystem.Rehla
+import app.rehla.core.designsystem.PlayPauseIcon
+import app.rehla.core.designsystem.pressable
+import app.rehla.core.designsystem.rememberHaptics
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import app.rehla.core.designsystem.Space
 import app.rehla.data.model.Reciter
 import app.rehla.data.model.Track
@@ -93,7 +98,7 @@ fun HomeScreen(
     val player by app.playerState.collectAsState()
     val last by vm.lastProgress.collectAsState()
     val recent by vm.recent.collectAsState()
-    val next by vm.nextPrayer.collectAsState()
+    val today by vm.today.collectAsState()
     val settings by app.settings.collectAsState()
     val arabic = isArabicUi()
     var sheetFor by remember { mutableStateOf<Track?>(null) }
@@ -103,7 +108,7 @@ fun HomeScreen(
     val featured = remember(reciters) { Curation.match(reciters, Curation.featured) }
 
     LazyColumn(contentPadding = contentPadding) {
-        item(key = "header") { Header(next, onOpenSettings, onOpenPrayer) }
+        item(key = "header") { Header(today, onOpenSettings, onOpenPrayer) }
 
         // Continue listening
         val cont = last?.let { Track(it.recordingId, it.surahId) }
@@ -170,9 +175,12 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Header(next: NextPrayer?, onOpenSettings: () -> Unit, onOpenPrayer: () -> Unit) {
+private fun Header(today: TodayInfo?, onOpenSettings: () -> Unit, onOpenPrayer: () -> Unit) {
+    val next = today?.next
     Column(Modifier.statusBarsPadding().padding(start = Space.gutter, end = Space.xs, top = Space.m)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            app.rehla.ui.onboarding.RehlaMark(Modifier.size(34.dp).padding(end = 2.dp), animate = false)
+            Spacer(Modifier.width(Space.xs))
             Text(
                 stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineLarge,
@@ -188,6 +196,8 @@ private fun Header(next: NextPrayer?, onOpenSettings: () -> Unit, onOpenPrayer: 
             if (mins < 60) stringResource(R.string.home_prayer_in_minutes, name, mins.toInt())
             else stringResource(R.string.home_prayer_in_hours, name, (mins / 60).toInt(), (mins % 60).toInt())
         } else stringResource(greeting())
+        today?.let { Text(app.rehla.ui.prayer.hijriText(it.hijri), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accentGold,
+            modifier = Modifier.padding(top = Space.xs)) }
         Text(
             context, style = MaterialTheme.typography.bodyMedium, color = Rehla.colors.textSecondary,
             modifier = if (next != null) Modifier.clickable(onClick = onOpenPrayer).padding(vertical = 2.dp) else Modifier,
@@ -208,9 +218,11 @@ private fun ContinueCard(track: Track, positionMs: Long, durationMs: Long, playi
     val rec = catalog?.recordings?.get(track.recordingId) ?: return
     val reciter = catalog?.byId?.get(rec.reciterId)
     val arabic = isArabicUi()
+    val haptic = rememberHaptics()
     Surface(
-        onClick = onOpen, shape = MaterialTheme.shapes.large, color = Rehla.colors.playerSurface,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.m),
+        shape = MaterialTheme.shapes.large, color = Rehla.colors.playerSurface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.m)
+            .clip(MaterialTheme.shapes.large).pressable(onClick = onOpen),
     ) {
         Column(Modifier.padding(Space.l)) {
             Text(stringResource(R.string.home_continue_listening), style = MaterialTheme.typography.labelMedium, color = Rehla.colors.accentGold)
@@ -227,11 +239,10 @@ private fun ContinueCard(track: Track, positionMs: Long, durationMs: Long, playi
             }
             Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(onClick = onPlay, shape = CircleShape, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(44.dp)) {
+                Surface(onClick = { haptic(HapticFeedbackType.ContextClick); onPlay() }, shape = CircleShape, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(44.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            stringResource(if (playing) R.string.cd_pause else R.string.cd_resume),
-                            tint = MaterialTheme.colorScheme.surface)
+                        PlayPauseIcon(playing, stringResource(if (playing) R.string.cd_pause else R.string.cd_resume),
+                            MaterialTheme.colorScheme.surface, 24.dp)
                     }
                 }
                 Spacer(Modifier.width(Space.m))
@@ -320,7 +331,7 @@ fun ReciterRow(reciters: List<Reciter>, onOpen: (String) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         items(reciters, key = { it.id }) { r ->
             Column(
-                Modifier.width(104.dp).clip(MaterialTheme.shapes.medium).clickable { onOpen(r.id) }.padding(vertical = Space.xxs),
+                Modifier.width(104.dp).clip(MaterialTheme.shapes.medium).pressable { onOpen(r.id) }.padding(vertical = Space.xxs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ReciterAvatar(r, 96.dp)
@@ -356,11 +367,11 @@ private fun RecentTile(track: Track, onClick: () -> Unit, onLongClick: () -> Uni
     val arabic = isArabicUi()
     Column(
         Modifier.width(148.dp).clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .pressable(onLongClick = onLongClick, onClick = onClick),
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)
-                .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainerLow))),
+                .background(Brush.linearGradient(listOf(tileTone(surah.id), MaterialTheme.colorScheme.surfaceContainerLow))),
             contentAlignment = Alignment.Center,
         ) {
             Text(surah.nameArabic, fontFamily = AmiriQuran, fontSize = 34.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -374,6 +385,14 @@ private fun RecentTile(track: Track, onClick: () -> Unit, onLongClick: () -> Uni
         Text(reciter?.name(arabic).orEmpty(), style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Muted tints from the Rehla palette, chosen by Surah number. */
+@Composable
+private fun tileTone(id: Int): androidx.compose.ui.graphics.Color {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val tones = if (dark) listOf(0xFF1F3127, 0xFF2A2A1F, 0xFF1D2A2C, 0xFF2B2421) else listOf(0xFFDDE7DF, 0xFFEDE6D4, 0xFFDCE6E6, 0xFFEADFD6)
+    return androidx.compose.ui.graphics.Color(tones[id % tones.size])
 }
 
 @Composable
@@ -393,9 +412,9 @@ private fun CollectionGrid(reciters: List<Reciter>, onOpen: (Collection) -> Unit
                 row.forEach { (c, label) ->
                     val count = if (c == Collection.ShortSurahs) Curation.shortSurahs.size else c.reciters(reciters).size
                     Surface(
-                        onClick = { onOpen(c) }, shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.weight(1f).height(84.dp),
+                        modifier = Modifier.weight(1f).height(84.dp).clip(MaterialTheme.shapes.medium).pressable { onOpen(c) },
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Text(stringResource(label), style = MaterialTheme.typography.titleSmall, maxLines = 2)

@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.width
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -217,8 +219,17 @@ internal fun BottomBarContent(selectedIndex: Int, onSelect: (Int) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                 ) {
-                    Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(24.dp),
-                        tint = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)
+                    val pill by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f,
+                        androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f), label = "pill")
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.height(30.dp).width(58.dp)
+                                .graphicsLayer { scaleX = 0.5f + 0.5f * pill; alpha = pill }
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(50)),
+                        )
+                        Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(22.dp),
+                            tint = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(stringResource(tab.label), style = MaterialTheme.typography.labelSmall,
                         color = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)

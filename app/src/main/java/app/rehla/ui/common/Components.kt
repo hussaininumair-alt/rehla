@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -52,6 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -108,15 +112,30 @@ fun SectionHeader(
     }
 }
 
+/**
+ * Top bar for detail screens. With [scrolled], it settles onto a surface with a hairline
+ * and fades the title in, so the header can own the top of the page until it scrolls away.
+ */
 @Composable
 fun BackTopBar(
     title: String = "",
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    scrolled: Boolean? = null,
     actions: @Composable () -> Unit = {},
 ) {
+    val raised by animateFloatAsState(if (scrolled == true) 1f else 0f, tween(220), label = "bar")
+    val titleAlpha = if (scrolled == null) 1f else raised
+    val barColor = MaterialTheme.colorScheme.background
+    val lineColor = Rehla.colors.hairline
     Row(
-        modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.xxs),
+        modifier.fillMaxWidth()
+            .drawBehind {
+                drawRect(barColor.copy(alpha = raised))
+                drawRect(lineColor.copy(alpha = lineColor.alpha * raised), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+            }
+            .height(56.dp).padding(horizontal = Space.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
@@ -124,44 +143,50 @@ fun BackTopBar(
         }
         Text(
             title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(horizontal = Space.xxs),
+            modifier = Modifier.weight(1f).padding(horizontal = Space.xxs).graphicsLayer { alpha = titleAlpha },
         )
         actions()
     }
 }
 
-/** Typographic monogram. Providers do not publish licensed reciter portraits, so none are shown. */
+/**
+ * Reciter monogram: the first letter of the family name in Arabic calligraphy, inside a fine ring.
+ * Providers publish no licensed portraits, so none are shown.
+ */
 @Composable
 fun ReciterAvatar(reciter: Reciter, size: Dp, modifier: Modifier = Modifier) {
-    val arabic = isArabicUi()
     val tones = listOf(
-        RehlaPalette.Emerald to RehlaPalette.Ivory,
-        RehlaPalette.ForestHigh to RehlaPalette.Gold,
-        Color(0xFF3A4A3F) to RehlaPalette.Ivory,
-        Color(0xFF4A4231) to Color(0xFFF1E6CC),
+        Color(0xFF1E3A2C) to Color(0xFF2E5A44),
+        Color(0xFF2A2A1E) to Color(0xFF4A4330),
+        Color(0xFF1A2622) to Color(0xFF2F4A3F),
+        Color(0xFF2B2420) to Color(0xFF4D3B30),
+        Color(0xFF1C2A2E) to Color(0xFF2E4A52),
     )
-    val (bg, fg) = tones[(reciter.id.hashCode() and Int.MAX_VALUE) % tones.size]
-    val letter = if (arabic && reciter.nameAr.isNotBlank()) arabicInitial(reciter.nameAr) else reciter.initials
+    val (dark, light) = tones[(reciter.id.hashCode() and Int.MAX_VALUE) % tones.size]
+    val gold = RehlaPalette.Gold
+    val letter = if (reciter.nameAr.isNotBlank()) arabicInitial(reciter.nameAr) else reciter.nameEn.take(1)
     Box(
-        modifier.size(size).clip(CircleShape).background(
-            Brush.linearGradient(listOf(bg, bg.copy(alpha = 0.78f).compositeOver(RehlaPalette.Ink)))
-        ),
+        modifier.size(size).clip(CircleShape)
+            .background(Brush.radialGradient(listOf(light, dark), center = androidx.compose.ui.geometry.Offset.Unspecified))
+            .drawBehind {
+                // Inner hairline ring, inset slightly.
+                drawCircle(gold.copy(alpha = 0.32f), radius = this.size.minDimension / 2 - this.size.minDimension * 0.07f,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (size.value / 96f).coerceAtLeast(0.6f) * density))
+            },
         contentAlignment = Alignment.Center,
     ) {
+        // Amiri's tall line metrics push glyphs down; trim them and lift slightly for optical centring.
         Text(
-            letter,
-            color = fg,
-            fontFamily = if (arabic) NotoSansArabic else Manrope,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = (size.value * if (arabic) 0.34f else 0.32f).sp,
-            letterSpacing = 0.sp,
+            letter, color = RehlaPalette.Ivory,
+            style = androidx.compose.ui.text.TextStyle(
+                fontFamily = AmiriQuran, fontSize = (size.value * 0.40f).sp, lineHeight = (size.value * 0.40f).sp,
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+            ),
+            modifier = Modifier.offset(y = -(size.value * 0.09f).dp),
         )
     }
-}
-
-private fun Color.compositeOver(bg: Color): Color {
-    val a = alpha
-    return Color(red * a + bg.red * (1 - a), green * a + bg.green * (1 - a), blue * a + bg.blue * (1 - a), 1f)
 }
 
 /** First letter of the family name, skipping honorifics and the definite article. */
@@ -171,17 +196,29 @@ private fun arabicInitial(name: String): String {
     return (if (w.startsWith("ال") && w.length > 2) w.substring(2) else w).take(1)
 }
 
+/** Surah number set inside a hairline eight-point star, the traditional numeral frame. */
 @Composable
 fun SurahNumber(number: Int, modifier: Modifier = Modifier, highlighted: Boolean = false) {
+    val line = if (highlighted) MaterialTheme.colorScheme.primary else Rehla.colors.textTertiary.copy(alpha = 0.55f)
+    val fill = if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent
     Box(
-        modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, Rehla.colors.hairline, RoundedCornerShape(12.dp)),
+        modifier.size(42.dp).drawBehind {
+            val s = this.size.minDimension * 0.70f
+            val tl = androidx.compose.ui.geometry.Offset((this.size.width - s) / 2, (this.size.height - s) / 2)
+            val sz = androidx.compose.ui.geometry.Size(s, s)
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+            drawRect(fill, tl, sz)
+            drawRect(line, tl, sz, style = stroke)
+            rotate(45f) {
+                drawRect(fill, tl, sz)
+                drawRect(line, tl, sz, style = stroke)
+            }
+        },
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            number.toString(), style = MaterialTheme.typography.labelLarge,
-            color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else Rehla.colors.textSecondary,
+            number.toString(), style = MaterialTheme.typography.labelMedium,
+            color = if (highlighted) MaterialTheme.colorScheme.primary else Rehla.colors.textSecondary,
         )
     }
 }
