@@ -255,7 +255,9 @@ fun ReciterListRow(r: Reciter, onClick: () -> Unit) {
             val secondary = if (arabic) r.nameEn else r.nameAr
             val n = r.recordings.size
             Text(
-                listOf(secondary, pluralStringResource(R.plurals.recordings, n, n)).filter { it.isNotBlank() }.joinToString(" · "),
+                // Isolate the other-script name (U+2068…U+2069) so bidi reordering can't scramble the line.
+                listOf(secondary.takeIf { it.isNotBlank() }?.let { "\u2068$it\u2069" }, pluralStringResource(R.plurals.recordings, n, n))
+                    .filterNotNull().joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = Rehla.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

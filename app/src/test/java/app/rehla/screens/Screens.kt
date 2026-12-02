@@ -22,6 +22,7 @@ import app.rehla.prayer.PrayerNotificationScheduler
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import org.robolectric.annotation.Config
 
 class Screens : ScreenshotBase() {
@@ -96,4 +97,41 @@ class Screens : ScreenshotBase() {
 
     @Config(qualifiers = "ar-w411dp-h891dp-xxhdpi")
     @Test fun readerArabic() = readerVm(112, emptyList()).let { rv -> shot("16_reader_arabic", arabic = true, advanceMs = 2_000) { app.rehla.ui.reader.ReaderScreen(pad, {}, rv) } }
+
+    @Test fun settingsScreen() = shot("19_settings") { app.rehla.ui.settings.SettingsScreen(pad, {}, {}, {}, {}, {}, vm = settingsVm()) }
+
+    @Test fun prayerSettings() = shot("20_prayer_settings") { app.rehla.ui.prayer.PrayerSettingsScreen(pad, {}, {}, prayerVm()) }
+
+    @Test fun location() = shot("21_location") { app.rehla.ui.prayer.LocationScreen(pad, {}, prayerVm()) }
+
+    @Test fun collection() = shot("22_collection_haramain") { app.rehla.ui.explore.CollectionScreen("Haramain", pad, {}, {}, {}) }
+
+    @Test fun shortSurahs() = shot("23_collection_short_surahs") { app.rehla.ui.explore.CollectionScreen("ShortSurahs", pad, {}, {}, {}) }
+
+    @Test fun favourites() = shot("24_favourite_reciters") { app.rehla.ui.library.FavoritesScreen("reciters", pad, {}, {}, {}) }
+
+    @Test fun history() {
+        val lvm = LibraryViewModel(library)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { lvm.history.collect {} }
+        Thread.sleep(500)
+        shot("25_history") { app.rehla.ui.library.HistoryScreen(pad, {}, {}, vm = lvm) }
+    }
+
+    @Test fun playlist() {
+        val id = kotlinx.coroutines.runBlocking { library.playlists.first().first().id }
+        val pvm = app.rehla.ui.library.PlaylistViewModel(library, androidx.lifecycle.SavedStateHandle(mapOf("id" to id)))
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { pvm.items.collect {} }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { pvm.playlist.collect {} }
+        Thread.sleep(500)
+        shot("26_playlist") { app.rehla.ui.library.PlaylistScreen(pad, {}, {}, pvm) }
+    }
+
+    @Test fun prayerLight() = shot("27_prayer_light", theme = ThemeMode.Light) { PrayerScreen(pad, {}, {}, prayerVm()) }
+
+    @Test fun libraryLight() = shot("28_library_light", theme = ThemeMode.Light) { LibraryScreen(pad, {}, {}, {}, {}, {}, vm = LibraryViewModel(library)) }
+
+    @Test fun reciterLight() = shot("29_reciter_light", theme = ThemeMode.Light) { ReciterScreen("mp3quran:123", null, pad, {}) }
+
+    private fun settingsVm() = app.rehla.ui.settings.SettingsViewModel(settings,
+        app.rehla.download.DownloadRepository(ApplicationProvider.getApplicationContext(), db.downloadDao(), vm.catalogRepo, settings))
 }
