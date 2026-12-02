@@ -35,6 +35,7 @@ import app.rehla.data.prefs.ThemeMode
 import app.rehla.download.DownloadRepository
 import app.rehla.ui.LocalApp
 import app.rehla.ui.common.BackTopBar
+import app.rehla.ui.common.NameDialog
 import app.rehla.ui.common.EmptyState
 import app.rehla.ui.common.FilterPill
 import app.rehla.ui.common.SectionHeader
@@ -88,6 +89,13 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         BackTopBar(title = stringResource(R.string.settings_title), onBack = onBack)
         LazyColumn(contentPadding = contentPadding) {
+            item {
+                var editing by remember { mutableStateOf(false) }
+                SettingRow(stringResource(R.string.your_name), s.userName.ifBlank { stringResource(R.string.not_set) }, { editing = true })
+                if (editing) NameDialog(stringResource(R.string.your_name), s.userName, onDismiss = { editing = false }) {
+                    app.setUserName(it); editing = false
+                }
+            }
             item { SectionHeader(stringResource(R.string.appearance)) }
             item {
                 Row(Modifier.padding(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {

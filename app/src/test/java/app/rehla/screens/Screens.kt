@@ -10,6 +10,7 @@ import app.rehla.ui.home.HomeScreen
 import app.rehla.ui.player.MiniPlayer
 import app.rehla.ui.library.LibraryViewModel
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import app.rehla.ui.onboarding.OnboardingScreen
 import app.rehla.ui.player.PlayerScreen
 import app.rehla.ui.prayer.PrayerScreen
@@ -32,20 +33,23 @@ class Screens : ScreenshotBase() {
 
     @Test fun onboardingWelcome() = shot("01_onboarding_welcome", advanceMs = 3_000) { OnboardingScreen(onFinished = {}, prayerVm = prayerVm()) }
 
-    /** Home as it appears in the app shell: content, mini-player and bottom bar. */
+    /** Home as it appears in the app shell: content under a floating mini-player and navigation bar. */
     @androidx.compose.runtime.Composable
-    private fun HomeShell() {
-        androidx.compose.foundation.layout.Column {
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-                HomeScreen(androidx.compose.foundation.layout.PaddingValues(bottom = androidx.compose.ui.unit.Dp(80f)), {}, {}, {}, {}, {}, {},
-                    vm = HomeViewModel(library, settings))
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
-                    MiniPlayer(onExpand = {}, modifier = androidx.compose.ui.Modifier.padding(bottom = androidx.compose.ui.unit.Dp(6f)))
-                }
+    private fun HomeShell(category: app.rehla.ui.home.HomeCategory = app.rehla.ui.home.HomeCategory.All) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            HomeScreen(androidx.compose.foundation.layout.PaddingValues(bottom = androidx.compose.ui.unit.Dp(170f)), {}, {}, {}, {}, {}, {},
+                initialCategory = category, vm = HomeViewModel(library, settings))
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = androidx.compose.ui.unit.Dp(10f))) {
+                MiniPlayer(onExpand = {}, modifier = androidx.compose.ui.Modifier.padding(horizontal = androidx.compose.ui.unit.Dp(6f), vertical = androidx.compose.ui.unit.Dp(6f)))
+                BottomBarContent(0) {}
             }
-            BottomBarContent(0) {}
         }
     }
+
+    @Test fun homeJuz() { playing(); shot("30_home_juz") { HomeShell(app.rehla.ui.home.HomeCategory.Juz) } }
+
+    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Test fun homeFull() { playing(); shot("31_home_full_page") { HomeShell() } }
 
     @Test fun home() { playing(); shot("02_home") { HomeShell() } }
 

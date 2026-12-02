@@ -61,6 +61,16 @@ fun rehlaTypography(arabicUi: Boolean): Typography {
     )
 }
 
+/** Text roles beyond Material's scale, used for Arabic and metadata. */
+object RehlaType {
+    /** Surah names in Quranic script, in lists and cards. */
+    val surahNameSmall = TextStyle(fontFamily = AmiriQuran, fontSize = 20.sp, lineHeight = 34.sp)
+    val surahNameMedium = TextStyle(fontFamily = AmiriQuran, fontSize = 30.sp, lineHeight = 50.sp)
+    val surahNameDisplay = TextStyle(fontFamily = AmiriQuran, fontSize = 56.sp, lineHeight = 96.sp)
+    /** Urdu translation text. */
+    val urdu = TextStyle(fontFamily = NotoNastaliqUrdu, fontSize = 17.sp, lineHeight = 40.sp)
+}
+
 val QuranTitle = TextStyle(fontFamily = AmiriQuran, fontSize = 30.sp, lineHeight = 52.sp)
 val QuranLarge = TextStyle(fontFamily = AmiriQuran, fontSize = 44.sp, lineHeight = 76.sp)
 val QuranInline = TextStyle(fontFamily = AmiriQuran, fontSize = 20.sp, lineHeight = 34.sp)

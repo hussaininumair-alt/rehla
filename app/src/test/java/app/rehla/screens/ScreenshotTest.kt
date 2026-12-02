@@ -99,6 +99,7 @@ abstract class ScreenshotBase {
 
     private suspend fun seed() {
         settings.setOnboardingDone()
+        settings.setUserName("Yusuf")
         settings.setLocation(SavedLocation(51.5074, -0.1278, "London", true, "Europe/London"))
         settings.setPrayerMethod(app.rehla.data.prefs.PrayerMethod.MuslimWorldLeague)
         listOf("mp3quran:123", "mp3quran:54", "mp3quran:112", "mp3quran:118", "mp3quran:102").forEach { library.setFavoriteReciter(it, true) }

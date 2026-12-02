@@ -53,6 +53,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.width
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -120,12 +124,13 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
     BackHandler(enabled = playerOpen) { playerOpen = false }
 
     val hasMini = player.hasMedia
-    // Space reserved at the bottom of every screen for the mini-player + navigation bar.
-    val bottomInset = PaddingValues(bottom = if (hasMini) 72.dp + 8.dp else 8.dp)
+    // Content scrolls under the floating chrome; reserve enough room to reach the last item.
+    val navInset = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomInset = PaddingValues(bottom = navInset + (if (hasMini) 160.dp else 96.dp))
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxSize()) {
                 NavHost(
                     nav, startDestination = HomeRoute,
                     enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(160)) },
@@ -139,7 +144,9 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
                             onOpenSettings = { nav.navigate(SettingsRoute) }, onOpenReciter = openReciter, onOpenSurah = openSurah,
                             onOpenCollection = { nav.navigate(CollectionRoute(it.name)) }, onOpenPrayer = { nav.navigateTab(PrayerRoute) },
                             onOpenExplore = { nav.navigateTab(ExploreRoute) },
-                            onOpenReader = { s, v -> nav.navigate(ReaderRoute(s, v)) })
+                            onOpenReader = { s, v -> nav.navigate(ReaderRoute(s, v)) },
+                            onOpenFavourites = { nav.navigateTab(LibraryRoute) },
+                            onOpenPlaylist = { nav.navigate(PlaylistRoute(it)) })
                     }
                     composable<ExploreRoute> { ExploreScreen(bottomInset, openSurah, openReciter) }
                     composable<LibraryRoute> {
@@ -169,14 +176,19 @@ fun RehlaRoot(startDestination: String?, onDestinationHandled: () -> Unit) {
                     composable<ReciterPickerRoute> { ReciterPickerScreen(bottomInset, back) }
                     composable<ReaderRoute> { ReaderScreen(bottomInset, back) }
                 }
-                Column(Modifier.align(Alignment.BottomCenter)) {
+                // Soft fade so content dissolves under the floating chrome instead of being cut off.
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navInset + if (hasMini) 170.dp else 110.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to androidx.compose.ui.graphics.Color.Transparent,
+                        0.35f to MaterialTheme.colorScheme.background, 1f to MaterialTheme.colorScheme.background)))
+                Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp)) {
                     SnackbarHost(snackbar)
                     AnimatedVisibility(hasMini, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                        MiniPlayer(onExpand = { playerOpen = true }, modifier = Modifier.padding(bottom = 6.dp))
+                        MiniPlayer(onExpand = { playerOpen = true }, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
                     }
+                    BottomBar(nav)
                 }
             }
-            BottomBar(nav)
         }
 
         AnimatedVisibility(
@@ -206,33 +218,34 @@ private fun BottomBar(nav: NavHostController) {
     }
 }
 
-/** Stateless bottom navigation, also rendered directly by screenshot tests. */
+/** Floating pill navigation, also rendered directly by screenshot tests. */
 @Composable
 internal fun BottomBarContent(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.background)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Rehla.colors.hairline))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        color = Rehla.colors.elevated, shadowElevation = 10.dp, tonalElevation = 0.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Rehla.colors.border),
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(64.dp),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEachIndexed { i, tab ->
                 val selected = i == selectedIndex
-                Column(
-                    Modifier.weight(1f).fillMaxSize().selectable(selected = selected, role = Role.Tab) { onSelect(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                val pill by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 500f), label = "pill")
+                val label = stringResource(tab.label)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                        .selectable(selected = selected, role = Role.Tab) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val pill by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f,
-                        androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f), label = "pill")
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.height(30.dp).width(58.dp)
-                                .graphicsLayer { scaleX = 0.5f + 0.5f * pill; alpha = pill }
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(50)),
-                        )
-                        Icon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(22.dp),
+                    Box(Modifier.fillMaxSize().graphicsLayer { scaleX = 0.6f + 0.4f * pill; alpha = pill }
+                        .background(Rehla.colors.highlight, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(if (selected) tab.selectedIcon else tab.icon, label, Modifier.size(22.dp),
                             tint = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)
+                        if (selected) Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(tab.label), style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) MaterialTheme.colorScheme.onSurface else Rehla.colors.textTertiary)
                 }
             }
         }

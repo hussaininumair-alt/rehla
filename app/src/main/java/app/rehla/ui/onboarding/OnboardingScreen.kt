@@ -75,6 +75,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.rehla.R
 import app.rehla.core.designsystem.NotoSansArabic
 import app.rehla.core.designsystem.Rehla
+import app.rehla.core.designsystem.Radius
 import app.rehla.core.designsystem.BrandMark
 import app.rehla.core.designsystem.LogoLatin
 import app.rehla.core.designsystem.RehlaPalette
@@ -100,7 +101,7 @@ import app.rehla.ui.settings.applyLanguage
 import app.rehla.ui.settings.currentLanguageTag
 import java.util.Locale
 
-private enum class Step { Welcome, Language, Reciters, Location, Method, Ready }
+private enum class Step { Welcome, Language, Name, Reciters, Location, Method, Ready }
 
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit, prayerVm: PrayerViewModel = hiltViewModel()) {
@@ -128,6 +129,7 @@ fun OnboardingScreen(onFinished: () -> Unit, prayerVm: PrayerViewModel = hiltVie
                         when (s) {
                             Step.Welcome -> Welcome(::next)
                             Step.Language -> Language(::next)
+                            Step.Name -> NameStep(::next)
                             Step.Reciters -> Reciters(::next)
                             Step.Location -> if (choosingCity) {
                                 LocationPicker(prayerVm, onChosen = { choosingCity = false; next() }) {
@@ -202,6 +204,32 @@ private fun Language(onNext: () -> Unit) {
         }
         Spacer(Modifier.weight(1f))
         PrimaryButton(stringResource(R.string.continue_label), onNext, modifier = Modifier.fillMaxWidth().padding(Space.gutter))
+    }
+}
+
+@Composable
+private fun NameStep(onNext: () -> Unit) {
+    val app = LocalApp.current
+    val settings by app.settings.collectAsState()
+    var name by rememberSaveable { mutableStateOf(settings?.userName.orEmpty()) }
+    Column(Modifier.fillMaxSize()) {
+        StepTitle(stringResource(R.string.onboarding_name_title), stringResource(R.string.onboarding_name_body))
+        androidx.compose.material3.OutlinedTextField(
+            value = name, onValueChange = { name = it.take(40) }, singleLine = true,
+            placeholder = { Text(stringResource(R.string.onboarding_name_hint)) },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { app.setUserName(name); onNext() }),
+            shape = Radius.m,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter),
+        )
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(Space.gutter), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onNext) { Text(stringResource(R.string.skip)) }
+            Spacer(Modifier.weight(1f))
+            PrimaryButton(stringResource(R.string.continue_label), { app.setUserName(name); onNext() }, enabled = name.isNotBlank())
+        }
     }
 }
 

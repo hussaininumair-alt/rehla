@@ -159,6 +159,8 @@ class AppViewModel @Inject constructor(
         message(R.string.msg_playlist_created, name)
     }
 
+    fun setUserName(name: String) = viewModelScope.launch { settingsRepo.setUserName(name) }
+
     fun setDefault(recordingId: String?) = viewModelScope.launch { settingsRepo.setDefaultRecording(recordingId) }
 
     suspend fun awaitSettings(): Settings = settingsRepo.settings.first()

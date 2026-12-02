@@ -47,6 +47,14 @@ data class RehlaExtendedColors(
     val brandPink: Color,
     val playerSurface: Color,
     val highlight: Color,
+    /** Cards that sit on the page (recent rows, chips at rest). */
+    val card: Color,
+    /** Floating chrome: bottom navigation, mini-player, sheets. */
+    val elevated: Color,
+    val border: Color,
+    /** Colour for "this is playing" states: equaliser glyphs, active rows. */
+    val playing: Color,
+    val success: Color,
 )
 
 val DarkExtended = RehlaExtendedColors(
@@ -57,6 +65,11 @@ val DarkExtended = RehlaExtendedColors(
     brandPink = RehlaPalette.Pink,
     playerSurface = RehlaPalette.PlumDeep,
     highlight = RehlaPalette.Plum,
+    card = RehlaPalette.NightRaised,
+    elevated = Color(0xFF2A1327),
+    border = RehlaPalette.LineDark,
+    playing = RehlaPalette.Pink,
+    success = Color(0xFF8FD3B0),
 )
 
 val LightExtended = RehlaExtendedColors(
@@ -67,6 +80,11 @@ val LightExtended = RehlaExtendedColors(
     brandPink = RehlaPalette.Pink,
     playerSurface = RehlaPalette.PaperBlushHigh,
     highlight = RehlaPalette.PaperBlushHigh,
+    card = RehlaPalette.PaperBlush,
+    elevated = RehlaPalette.Paper,
+    border = RehlaPalette.LineLight,
+    playing = RehlaPalette.PinkDeep,
+    success = Color(0xFF2E7D57),
 )
 
 val LocalRehlaColors = staticCompositionLocalOf { DarkExtended }

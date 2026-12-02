@@ -26,6 +26,15 @@ class SurahRepository @Inject constructor(
 
     fun get(id: Int): Surah? = all.getOrNull(id - 1)?.takeIf { it.id == id }
 
+    /** The 30 ajzaʾ with their first verse, bundled from the Quran.com API. */
+    val juz: List<Juz> by lazy {
+        context.assets.open("juz.json").bufferedReader().use { json.decodeFromString<List<Juz>>(it.readText()) }
+            .also { check(it.size == 30) }
+    }
+
+    @Serializable
+    data class Juz(val juz: Int, val surah: Int, val verse: Int, val verses: Int)
+
     @Serializable
     private data class SurahDto(
         val id: Int,

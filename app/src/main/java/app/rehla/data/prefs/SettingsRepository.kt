@@ -66,6 +66,8 @@ data class ReaderSettings(
 
 data class Settings(
     val onboardingDone: Boolean,
+    /** Optional; only used for the greeting. Never leaves the device. */
+    val userName: String,
     val language: String,            // "" = follow system, otherwise a BCP-47 tag
     val theme: ThemeMode,
     val defaultRecordingId: String?,
@@ -87,6 +89,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     private object K {
         val onboarding = booleanPreferencesKey("onboarding_done")
+        val userName = stringPreferencesKey("user_name")
         val language = stringPreferencesKey("language")
         val theme = stringPreferencesKey("theme")
         val defaultRecording = stringPreferencesKey("default_recording")
@@ -137,6 +140,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             ?.takeIf { it.size == PrayerName.entries.size } ?: List(PrayerName.entries.size) { 0 }
         return Settings(
             onboardingDone = this[K.onboarding] ?: false,
+            userName = this[K.userName].orEmpty(),
             language = this[K.language].orEmpty(),
             theme = this[K.theme].enumOr(ThemeMode.System),
             defaultRecordingId = this[K.defaultRecording],
@@ -177,6 +181,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setTranslations(ids: List<Int>) = store.edit { it[K.translations] = ids.joinToString(",") }
     suspend fun setFollowAudio(v: Boolean) = store.edit { it[K.follow] = v }
     suspend fun setLastRead(surah: Int, verse: Int) = store.edit { it[K.lastSurah] = surah; it[K.lastVerse] = verse }
+
+    suspend fun setUserName(name: String) = store.edit { it[K.userName] = name.trim().take(40) }
 
     suspend fun setOnboardingDone() = store.edit { it[K.onboarding] = true }
     suspend fun setLanguage(tag: String) = store.edit { it[K.language] = tag }
