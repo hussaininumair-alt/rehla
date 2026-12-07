@@ -16,20 +16,34 @@ android {
         applicationId = "app.rehla"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes these from the release tag (see .github/workflows/release.yml).
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Shown in Settings → Contact only when set. Pass with -PsupportEmail=... or gradle.properties.
         buildConfigField("String", "SUPPORT_EMAIL", "\"${(project.findProperty("supportEmail") as String?) ?: ""}\"")
+    }
+
+    // A fixed release key, so each new APK installs over the previous one and keeps the user's data.
+    // Supplied by CI from repository secrets; absent locally, where the debug key is used instead.
+    val releaseKeystore = System.getenv("REHLA_KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("REHLA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("REHLA_KEY_ALIAS")
+                keyPassword = System.getenv("REHLA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Until a Play signing key exists, sign with the debug key so the optimised build
-            // installs over the debug one and keeps the user's data.
-            signingConfig = signingConfigs.getByName("debug")
+            // Local builds fall back to the debug key so the optimised build installs over the debug one.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
