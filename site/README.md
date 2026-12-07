@@ -54,6 +54,22 @@ on GitHub afterwards if you want friendlier wording: the page shows whatever is 
 - `https://github.com/hussaininumair-alt/rehla/releases/latest/download/Rehla.apk` always points
   at the newest stable APK, which is handy for sharing.
 
+## Windows and Android TV builds
+
+The page finds each platform's newest build by file name, across all releases:
+
+| Platform | Asset name | Published by |
+|---|---|---|
+| Android phone | `Rehla.apk` (any `.apk` without "TV") | `release.yml`, tags `v*` |
+| Windows | `Rehla-Setup-x64.exe`, `Rehla-Setup-ARM64.exe` | `windows.yml`, tags `windows-N` |
+| Android TV | `Rehla-TV.apk` (any `.apk` with "TV") | uploaded by hand for now, tags `tv-N` |
+
+To publish a TV build: **Releases → Draft a new release**, tag `tv-1` (then `tv-2`, …), title
+"Rehla for Android TV (build 1)", attach `Rehla-TV.apk`, tick **Set as a pre-release**, publish.
+The TV card switches from "Coming soon" to a download button by itself.
+
+Every TV update must be signed with the same key as the first one, or TVs refuse to install it.
+
 ## How people get updates
 - **Obtainium** (recommended on the page): users add the GitHub repo URL once and get update
   notifications and one-tap installs.
