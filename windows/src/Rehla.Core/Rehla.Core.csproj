@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Rehla.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Adhan" Version="0.9.0" />
+  </ItemGroup>
+  <!-- Single source of truth: the Android app's bundled data. -->
+  <ItemGroup>
+    <None Include="..\..\..\app\src\main\assets\quran\*.json" Link="Data\quran\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\app\src\main\assets\surahs.json" Link="Data\surahs.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\app\src\main\assets\juz.json" Link="Data\juz.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
