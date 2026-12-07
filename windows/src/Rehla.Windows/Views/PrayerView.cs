@@ -1,6 +1,6 @@
 using System.Globalization;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Text;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -22,13 +22,14 @@ public sealed class PrayerView : View
 
     public override UIElement Build()
     {
-        var title = Ui.T("Prayer times", "TitleTextBlockStyle");
-        title.Margin = new Thickness(0, 16, 0, 4);
         var p = P;
+        var settingsButton = Ui.Ghost(Glyphs.Sliders, "Prayer settings", () => Nav.To(new Route("prayersettings")), 20);
+        var title = Ui.Columns((Ui.Star, Ui.T("Prayer", "DisplayText")), (Ui.Auto, settingsButton));
+        title.Margin = new Thickness(0, 4, 0, 14);
         if (p.Location == null)
-            return Page(title, Ui.Empty(Glyphs.Location, "Where are you?",
+            return Narrow(760, title, Ui.Empty(Glyphs.Location, "Where are you?",
                 "Prayer times are calculated on this PC from your location. Nothing is sent anywhere.",
-                Ui.Row(8, Ui.Button("Use my location", Glyphs.Location, () => _ = Locate(), accent: true), Ui.Button("Enter coordinates", Glyphs.Edit, () => _ = Manual()))));
+                Ui.Row(10, Ui.Primary("Use my location", Glyphs.Location, () => _ = Locate()), Ui.Outline("Enter coordinates", Glyphs.Edit, () => _ = Manual()))));
 
         var zone = TimeZoneInfo.Local;
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -36,62 +37,76 @@ public sealed class PrayerView : View
         var next = PrayerCalculator.Next(p, DateTimeOffset.Now, zone);
         var hijri = Fmt.Hijri(PrayerCalculator.Hijri(today, p.HijriOffsetDays));
 
-        var countdown = Ui.T("", "SubtitleTextBlockStyle");
-        void Tick()
-        {
-            if (next is { } n) countdown.Text = $"{n.Prayer} {Fmt.Until(n.At - DateTimeOffset.Now)}";
-        }
+        var change = Ui.Link("Change", () => { });
+        ((TextBlock)change.Content).Foreground = Ui.Res<Brush>("RehlaAccentTextBrush");
+        var changeMenu = new MenuFlyout();
+        var gps = new MenuFlyoutItem { Text = "Use my location", Icon = new FontIcon { Glyph = Glyphs.Location } };
+        gps.Click += (_, _) => _ = Locate();
+        var manual = new MenuFlyoutItem { Text = "Enter coordinates", Icon = new FontIcon { Glyph = Glyphs.Edit } };
+        manual.Click += (_, _) => _ = Manual();
+        changeMenu.Items.Add(gps); changeMenu.Items.Add(manual);
+        change.Click += (_, _) => changeMenu.ShowAt(change);
+        var place = Ui.Row(6, Ui.Icon(Glyphs.Location, 14), Ui.T(p.Location.Name, "TitleMedium"), change);
+        foreach (var c in place.Children.OfType<FrameworkElement>()) c.VerticalAlignment = VerticalAlignment.Center;
+        var date = Ui.Col(2, Ui.T(DateTime.Now.ToString("dddd, MMMM d, yyyy"), "SecondaryText"), Ui.T(hijri, "SecondaryText"));
+        date.Margin = new Thickness(0, 6, 0, 20);
+
+        // Next prayer card with a live countdown.
+        var countdown = Ui.T("", "TitleMedium");
+        void Tick() { if (next is { } n) { var left = n.At - DateTimeOffset.Now; countdown.Text = $"in {(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00}"; } }
         Tick();
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(1);
-        _timer.Tick += (_, _) =>
-        {
-            Tick();
-            if (next is { } n && DateTimeOffset.Now >= n.At) Nav.Refresh();
-        };
+        _timer.Tick += (_, _) => { Tick(); if (next is { } n && DateTimeOffset.Now >= n.At) Nav.Refresh(); };
         _timer.Start();
-
-        var summary = Ui.Columns(
-            (Ui.Star, Ui.Col(2, countdown, Ui.T($"{DateTime.Now:dddd d MMMM} · {hijri}", "SecondaryText"), Ui.T($"{p.Location.Name} · {Fmt.Method(p.Method)}", "MetaText"))),
-            (Ui.Auto, Ui.Row(8, Ui.Button("Change location", Glyphs.Location, () => _ = ChooseLocation()))));
-        summary.Margin = new Thickness(0, 8, 0, 16);
+        UIElement? card = null;
+        if (next is { } nx)
+        {
+            var left = Ui.Col(4, Ui.T("Next prayer", "Eyebrow"), Ui.T(nx.Prayer.ToString(), "DisplayText"), countdown);
+            var time = Ui.T(Fmt.Time(nx.At, p.Use24h), "HeadlineText");
+            time.VerticalAlignment = VerticalAlignment.Center;
+            card = Ui.Card(Ui.Columns((Ui.Star, left), (Ui.Auto, time)), "PlayerCard");
+            ((Border)card).Padding = new Thickness(28, 24, 32, 24);
+            ((Border)card).Margin = new Thickness(0, 0, 0, 16);
+        }
 
         var times = Ui.Col(4);
-        if (day == null) times.Children.Add(Ui.Wrap("Prayer times can't be calculated for this location and date. Try another high-latitude rule below.", "SecondaryText"));
+        if (day == null) times.Children.Add(Ui.Wrap("Prayer times can't be calculated for this location and date. Try another high-latitude rule in prayer settings.", "SecondaryText"));
         else foreach (var (prayer, at) in day.Times)
         {
             var isNext = next is { } n && n.Prayer == prayer && n.At == at;
-            var name = Ui.T(prayer.ToString(), isNext ? "AccentText" : "BodyStrongTextBlockStyle");
-            var time = new TextBlock { Text = Fmt.Time(at, p.Use24h), Style = Ui.S(isNext ? "AccentText" : "BodyTextBlockStyle"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center };
-            UIElement? bell = null;
+            var name = Ui.T(prayer.ToString(), isNext ? "TitleLarge" : "BodyLarge");
+            if (!isNext) name.Foreground = Ui.Res<Brush>("RehlaText2Brush");
+            var nameRow = Ui.Row(10, isNext ? new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 7, Height = 7, Fill = Ui.Res<Brush>("RehlaAccentTextBrush"), VerticalAlignment = VerticalAlignment.Center } : null, name);
+            var time = Ui.T(Fmt.Time(at, p.Use24h), isNext ? "TitleLarge" : "BodyLarge");
+            if (!isNext) time.Foreground = Ui.Res<Brush>("RehlaText2Brush");
+            time.VerticalAlignment = VerticalAlignment.Center;
+            UIElement bell = new Border { Width = 44 };
             if (prayer != PrayerName.Sunrise)
             {
                 var on = p.SafeNotify.Contains(prayer);
-                var t = new ToggleButton { IsChecked = on, Content = Ui.Icon(on ? Glyphs.Ringer : Glyphs.Bell), Padding = new Thickness(10, 6, 10, 6) };
-                var tip = on ? $"Notifications on for {prayer}" : $"Notify me at {prayer}";
-                ToolTipService.SetToolTip(t, tip); Ui.AutomationProperties(t, tip);
-                t.Click += (_, _) => Save(x => x with { Notify = t.IsChecked == true ? [.. x.SafeNotify.Append(prayer).Distinct()] : [.. x.SafeNotify.Where(y => y != prayer)] });
-                bell = t;
+                var b = Ui.Ghost(on ? Glyphs.Ringer : Glyphs.Bell, on ? $"Notifications on for {prayer}" : $"Notify me at {prayer}",
+                    () => Save(x => x with { Notify = on ? [.. x.SafeNotify.Where(y => y != prayer)] : [.. x.SafeNotify.Append(prayer).Distinct()] }), 17);
+                if (on && b.Content is FontIcon fi) fi.Foreground = Ui.Res<Brush>("RehlaAccentTextBrush");
+                bell = b;
             }
-            var row = Ui.Columns((Ui.Star, name), (Ui.Auto, time), (new GridLength(56), bell));
-            row.Padding = new Thickness(4, 6, 4, 6);
-            name.VerticalAlignment = VerticalAlignment.Center;
-            times.Children.Add(Ui.Card(row, isNext ? "HighlightBorder" : "PlainBorder"));
+            var row = Ui.Columns((Ui.Star, nameRow), (Ui.Auto, time), (Ui.Auto, bell));
+            nameRow.VerticalAlignment = VerticalAlignment.Center;
+            var border = Ui.Card(row, isNext ? "HighlightBorder" : "PlainBorder");
+            border.Padding = new Thickness(20, 8, 8, 8);
+            times.Children.Add(border);
         }
-        var timesCard = Ui.Card(times);
-        timesCard.MaxWidth = 640;
-        timesCard.HorizontalAlignment = HorizontalAlignment.Left;
 
+        var foot = Ui.T($"{Fmt.Method(p.Method)} · Asr: {(p.Asr == AsrMethod.Hanafi ? "Hanafi" : "Standard")}", "MetaText");
+        foot.Margin = new Thickness(0, 14, 0, 0);
         var note = Ui.Wrap("Notifications appear while Rehla is open, including when it's minimised.", "MetaText");
-        note.Margin = new Thickness(0, 8, 0, 0);
-
-        return Page(title, summary, timesCard, note, Ui.Header("Calculation"), Options(p));
+        return Narrow(760, title, place, date, card, times, foot, note);
     }
 
-    private static UIElement Options(PrayerSettings p)
+    public static UIElement OptionsFor(PrayerSettings p)
     {
         var methods = Enum.GetValues<PrayerMethod>();
-        var method = new ComboBox { Header = "Method", MinWidth = 300, ItemsSource = methods.Select(Fmt.Method).ToList(), SelectedIndex = Array.IndexOf(methods, p.Method) };
+        var method = new ComboBox { Header = "Method", MinWidth = 300, ItemsSource = methods.Select(Fmt.Method).ToList(), CornerRadius = new CornerRadius(12), SelectedIndex = Array.IndexOf(methods, p.Method) };
         method.SelectionChanged += (_, _) => Save(x => x with { Method = methods[method.SelectedIndex] });
 
         var asr = new ComboBox { Header = "Asr", MinWidth = 300, ItemsSource = new[] { "Standard (Shafi'i, Maliki, Hanbali)", "Hanafi" }, SelectedIndex = (int)p.Asr };
@@ -185,4 +200,15 @@ public sealed class PrayerView : View
     }
 
     public override void Detach() => _timer?.Stop();
+}
+
+/// <summary>Calculation settings, on their own page as on mobile.</summary>
+public sealed class PrayerSettingsView : View
+{
+    public override UIElement Build()
+    {
+        var title = Ui.T("Prayer settings", "DisplayText");
+        title.Margin = new Thickness(0, 4, 0, 18);
+        return Narrow(760, title, PrayerView.OptionsFor(Settings.Value.SafePrayer));
+    }
 }

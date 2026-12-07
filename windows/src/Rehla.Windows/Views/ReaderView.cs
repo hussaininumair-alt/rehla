@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using Rehla.Core;
 using Rehla.Windows.Helpers;
 using Rehla.Windows.Services;
@@ -11,11 +12,12 @@ using static Rehla.Windows.Services.AppServices;
 namespace Rehla.Windows.Views;
 
 /// <summary>
-/// The Quran text with translations. When this Surah is playing and the recording has verse timings,
-/// the current verse is highlighted and kept in view.
+/// The reader, as on mobile: centred Surah header and Bismillah, verse numbers with a ⋮ menu, Arabic then translations,
+/// and a floating Listen button. While this Surah plays, the current verse is highlighted and kept in view.
 /// </summary>
 public sealed class ReaderView(int surah, int startVerse) : View
 {
+    private const double Column = 860;
     private readonly List<Border> _rows = [];
     private ListView _list = new();
     private DispatcherQueueTimer? _timer;
@@ -36,29 +38,21 @@ public sealed class ReaderView(int surah, int startVerse) : View
             .Where(t => t.Text != null).ToList();
 
         _rows.Clear();
-        _list = new ListView { ItemContainerStyle = Ui.S("ReaderItem"), SelectionMode = ListViewSelectionMode.None, Padding = new Thickness(24, 0, 24, 48) };
-        if (surah != 1 && surah != 9)
-        {
-            var bismillah = Ui.Arabic(Quran.Verses(1)[0].Arabic, settings.ArabicSize * 0.9);
-            bismillah.TextAlignment = TextAlignment.Center;
-            bismillah.HorizontalAlignment = HorizontalAlignment.Center;
-            bismillah.Margin = new Thickness(0, 16, 0, 16);
-            _list.Items.Add(bismillah);
-        }
+        _list = new ListView { ItemContainerStyle = Ui.S("ReaderItem"), SelectionMode = ListViewSelectionMode.None, Padding = new Thickness(32, 0, 32, 200) };
+        _list.Items.Add(Header(s, settings));
         foreach (var v in verses)
         {
-            var col = Ui.Col(10);
-            col.Children.Add(Ui.Arabic($"{QuranService.ForDisplay(v.Arabic)} {QuranService.AyahMarker(v.Number)}", settings.ArabicSize));
+            var menu = VerseMenu(s, v, translations.Select(t => t.Text![v.Number - 1]).ToList());
+            var number = Ui.Columns((Ui.Star, Ui.T($"{surah}:{v.Number}", "MetaText")), (Ui.Auto, Ui.Kebab(menu)));
+            var col = Ui.Col(14, number, Ui.Arabic($"{QuranService.ForDisplay(v.Arabic)} {QuranService.AyahMarker(v.Number)}", settings.ArabicSize));
             foreach (var (info, text) in translations)
             {
                 var t = text![v.Number - 1];
                 col.Children.Add(info.Language == TranslationLanguage.Urdu
                     ? Ui.Arabic(t, Math.Max(16, settings.ArabicSize * 0.62), urdu: true)
-                    : Ui.Wrap(t, "BodyTextBlockStyle"));
+                    : Ui.Wrap(t, "BodyLarge"));
             }
-            col.Children.Add(Ui.T($"{surah}:{v.Number}", "MetaText"));
-            var row = new Border { Style = Ui.S("PlainBorder"), Child = col, Tag = v.Number, Margin = new Thickness(0, 2, 0, 2) };
-            row.ContextFlyout = VerseMenu(s, v, translations.Select(t => t.Text![v.Number - 1]).ToList());
+            var row = new Border { Style = Ui.S("PlainBorder"), Child = col, Tag = v.Number, MaxWidth = Column, Margin = new Thickness(0, 4, 0, 4), ContextFlyout = menu };
             _rows.Add(row);
             _list.Items.Add(row);
         }
@@ -68,13 +62,18 @@ public sealed class ReaderView(int surah, int startVerse) : View
             if (target != null && startVerse > 1) _list.ScrollIntoView(target, ScrollIntoViewAlignment.Leading);
         };
 
+        // Floating Listen pill, centred above the mini-player.
+        var listen = Ui.Primary(Player.Current?.SurahId == surah && Player.IsPlaying ? "Listening" : "Listen", Glyphs.Headphones, () => PlayFrom(1));
+        listen.HorizontalAlignment = HorizontalAlignment.Center;
+        listen.VerticalAlignment = VerticalAlignment.Bottom;
+        listen.Margin = new Thickness(0, 0, 0, Player.Queue.Count > 0 ? 130 : 28);
+        listen.Translation = new System.Numerics.Vector3(0, 0, 16);
+        listen.Shadow = new ThemeShadow();
+
         var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var header = Header(s, settings);
-        grid.Children.Add(header);
-        Grid.SetRow(_list, 1);
         grid.Children.Add(_list);
+        grid.Children.Add(TopBar(s));
+        grid.Children.Add(listen);
 
         _highlighted = 0;
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -84,112 +83,130 @@ public sealed class ReaderView(int surah, int startVerse) : View
         return grid;
     }
 
-    private UIElement Header(Surah s, AppSettings settings)
+    private static UIElement Header(Surah s, AppSettings settings)
     {
-        var title = Ui.Col(0, Ui.T($"{s.Id}. {s.NameSimple}", "TitleTextBlockStyle"), Ui.T($"{s.NameTranslated} · {Fmt.Revelation(s)} · {Fmt.Verses(s.VersesCount)}", "SecondaryText"));
-        var arabic = new TextBlock { Text = s.NameArabic, FontFamily = Ui.QuranFont, FontSize = 36, FlowDirection = FlowDirection.RightToLeft, VerticalAlignment = VerticalAlignment.Center };
-
-        var bar = new CommandBar { DefaultLabelPosition = CommandBarDefaultLabelPosition.Right, IsDynamicOverflowEnabled = true, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        var listen = new AppBarButton { Label = "Listen", Icon = new FontIcon { Glyph = Glyphs.Play } };
-        listen.Click += (_, _) => PlayFrom(1);
-        bar.PrimaryCommands.Add(listen);
-
-        var follow = new AppBarToggleButton { Label = "Follow audio", Icon = new FontIcon { Glyph = Glyphs.Follow }, IsChecked = settings.FollowAudio };
-        ToolTipService.SetToolTip(follow, "Highlight and scroll to the verse being recited");
-        follow.Click += (_, _) => Settings.Update(x => x with { FollowAudio = follow.IsChecked == true });
-        bar.PrimaryCommands.Add(follow);
-
-        var translations = new AppBarButton { Label = "Translations", Icon = new FontIcon { Glyph = Glyphs.Translate }, Flyout = TranslationsMenu() };
-        bar.PrimaryCommands.Add(translations);
-
-        var size = new Slider { Minimum = 20, Maximum = 60, StepFrequency = 2, Value = settings.ArabicSize, Width = 240, Header = "Arabic text size" };
-        var sizeFlyout = new Flyout { Content = size };
-        sizeFlyout.Closed += (_, _) => { if (Math.Abs(size.Value - Settings.Value.ArabicSize) > 0.5) { Settings.Update(x => x with { ArabicSize = size.Value }); Nav.Refresh(); } };
-        bar.PrimaryCommands.Add(new AppBarButton { Label = "Text size", Icon = new FontIcon { Glyph = Glyphs.TextSize }, Flyout = sizeFlyout });
-
-        bar.PrimaryCommands.Add(new AppBarSeparator());
-        var prev = new AppBarButton { Label = "Previous Surah", Icon = new FontIcon { Glyph = Glyphs.Back }, IsEnabled = surah > 1 };
-        prev.Click += (_, _) => Nav.To(Route.Reader(surah - 1));
-        var next = new AppBarButton { Label = "Next Surah", Icon = new FontIcon { Glyph = Glyphs.Forward }, IsEnabled = surah < 114 };
-        next.Click += (_, _) => Nav.To(Route.Reader(surah + 1));
-        bar.SecondaryCommands.Add(prev);
-        bar.SecondaryCommands.Add(next);
-        var details = new AppBarButton { Label = "Surah details", Icon = new FontIcon { Glyph = Glyphs.Info } };
-        details.Click += (_, _) => Nav.To(Route.Surah(surah));
-        bar.SecondaryCommands.Add(details);
-
-        var jump = new NumberBox { Header = null, PlaceholderText = "Go to verse", Minimum = 1, Maximum = s.VersesCount, Width = 130, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden, VerticalAlignment = VerticalAlignment.Center };
-        jump.ValueChanged += (_, e) =>
+        TextBlock C(TextBlock t) { t.HorizontalAlignment = HorizontalAlignment.Center; t.TextAlignment = TextAlignment.Center; return t; }
+        var col = Ui.Col(6,
+            C(new TextBlock { Text = s.NameArabic, FontFamily = Ui.QuranFont, FontSize = 72, FlowDirection = FlowDirection.RightToLeft, Foreground = Ui.Res<Brush>("RehlaTextBrush") }),
+            C(Ui.T($"{s.NameSimple} · {s.NameTranslated}", "TitleLarge")),
+            C(Ui.T($"{Fmt.Revelation(s)} · {Fmt.Verses(s.VersesCount)}", "MetaText")));
+        col.Margin = new Thickness(0, 56, 0, 8);
+        if (s.Id != 1 && s.Id != 9)
         {
-            if (double.IsNaN(e.NewValue)) return;
-            var v = (int)Math.Clamp(e.NewValue, 1, s.VersesCount);
-            _list.ScrollIntoView(_rows[v - 1], ScrollIntoViewAlignment.Leading);
-        };
-
-        var g = Ui.Columns((Ui.Auto, title), (Ui.Star, bar), (Ui.Auto, jump), (Ui.Auto, arabic));
-        g.Padding = new Thickness(32, 16, 32, 8);
-        return g;
+            var b = Ui.Arabic(Quran.Verses(1)[0].Arabic, settings.ArabicSize * 0.95);
+            b.TextAlignment = TextAlignment.Center;
+            b.HorizontalAlignment = HorizontalAlignment.Center;
+            b.Margin = new Thickness(0, 28, 0, 0);
+            col.Children.Add(b);
+        }
+        col.Children.Add(new Border { Width = 48, Height = 1.5, Background = Ui.Res<Brush>("RehlaHairlineBrush"), Margin = new Thickness(0, 18, 0, 24), HorizontalAlignment = HorizontalAlignment.Center });
+        return col;
     }
 
-    private static MenuFlyout TranslationsMenu()
+    /// <summary>Top-right tools: display settings (Tт) and Surah navigation.</summary>
+    private UIElement TopBar(Surah s)
+    {
+        var display = Ui.Ghost(Glyphs.TextSize, "Display", () => { }, 20);
+        display.Flyout = DisplayFlyout();
+        var more = new MenuFlyout();
+        void Add(string text, string glyph, bool enabled, Action a)
+        {
+            var i = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph }, IsEnabled = enabled };
+            i.Click += (_, _) => a();
+            more.Items.Add(i);
+        }
+        Add("Previous Surah", Glyphs.Back, surah > 1, () => Nav.To(Route.Reader(surah - 1)));
+        Add("Next Surah", Glyphs.Forward, surah < 114, () => Nav.To(Route.Reader(surah + 1)));
+        Add("Go to verse…", Glyphs.Search, true, () => _ = GoToVerse(s));
+        Add("Surah details", Glyphs.Info, true, () => Nav.To(Route.Surah(surah)));
+        var bar = Ui.Row(4, display, Ui.Kebab(more));
+        bar.HorizontalAlignment = HorizontalAlignment.Right;
+        bar.VerticalAlignment = VerticalAlignment.Top;
+        bar.Margin = new Thickness(0, 8, 28, 0);
+        return bar;
+    }
+
+    private async Task GoToVerse(Surah s)
+    {
+        var box = new NumberBox { Header = $"Verse (1–{s.VersesCount})", Minimum = 1, Maximum = s.VersesCount, Value = 1, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 240 };
+        if (await Ui.Dialog("Go to verse", box, "Go") != ContentDialogResult.Primary || double.IsNaN(box.Value)) return;
+        _list.ScrollIntoView(_rows[(int)Math.Clamp(box.Value, 1, s.VersesCount) - 1], ScrollIntoViewAlignment.Leading);
+    }
+
+    /// <summary>Text size, translations and follow-audio in one pop-up, like the mobile display sheet.</summary>
+    private static Flyout DisplayFlyout()
+    {
+        var panel = Ui.Col(14);
+        panel.Width = 340;
+        var f = new Flyout { Content = panel };
+        f.Opening += (_, _) =>
+        {
+            panel.Children.Clear();
+            var s = Settings.Value;
+            panel.Children.Add(Ui.T("Display", "TitleLarge"));
+            var size = new Slider { Minimum = 20, Maximum = 60, StepFrequency = 2, Value = s.ArabicSize, Header = "Arabic text size" };
+            panel.Children.Add(size);
+            var follow = new ToggleSwitch { Header = "Follow the recitation", IsOn = s.FollowAudio };
+            follow.Toggled += (_, _) => Settings.Update(x => x with { FollowAudio = follow.IsOn });
+            panel.Children.Add(follow);
+            panel.Children.Add(Ui.T("Translations", "LabelText"));
+            foreach (var t in QuranService.Catalog)
+            {
+                var available = Quran.IsAvailable(t.Id);
+                var cb = new CheckBox
+                {
+                    Content = available ? t.Name : $"{t.Name} · download", IsChecked = available && s.SafeTranslations.Contains(t.Id),
+                    FontFamily = t.Language == TranslationLanguage.Urdu ? Ui.UrduFont : Ui.Manrope(500), FontSize = t.Language == TranslationLanguage.Urdu ? 13 : 14,
+                };
+                cb.Click += async (_, _) =>
+                {
+                    var on = cb.IsChecked == true;
+                    if (on && !Quran.IsAvailable(t.Id))
+                    {
+                        cb.IsEnabled = false;
+                        Messages.Show($"Downloading {t.Name}…");
+                        var ok = await Quran.DownloadAsync(t.Id);
+                        cb.IsEnabled = true;
+                        if (!ok) { cb.IsChecked = false; Messages.Show("Couldn't download that translation. Check your connection.", true); return; }
+                        cb.Content = t.Name;
+                    }
+                    Settings.Update(x =>
+                    {
+                        var list = x.SafeTranslations.Where(id => id != t.Id).ToList();
+                        if (on) list.Add(t.Id);
+                        return x with { Translations = list.ToArray() };
+                    });
+                };
+                panel.Children.Add(cb);
+            }
+            f.Closed += Apply;
+            void Apply(object? sender, object e)
+            {
+                f.Closed -= Apply;
+                if (Math.Abs(size.Value - Settings.Value.ArabicSize) > 0.5) Settings.Update(x => x with { ArabicSize = size.Value });
+                Nav.Refresh();
+            }
+        };
+        return f;
+    }
+
+    private MenuFlyout VerseMenu(Surah s, Verse v, IReadOnlyList<string> translations)
     {
         var m = new MenuFlyout();
-        m.Opening += (_, _) =>
-        {
-            m.Items.Clear();
-            var on = Settings.Value.SafeTranslations;
-            foreach (var lang in new[] { TranslationLanguage.English, TranslationLanguage.Urdu })
-            {
-                if (m.Items.Count > 0) m.Items.Add(new MenuFlyoutSeparator());
-                m.Items.Add(new MenuFlyoutItem { Text = lang == TranslationLanguage.English ? "English" : "Urdu", IsEnabled = false });
-                foreach (var t in QuranService.Catalog.Where(c => c.Language == lang))
-                {
-                    var available = Quran.IsAvailable(t.Id);
-                    var i = new ToggleMenuFlyoutItem { Text = available ? t.Name : $"{t.Name} (download)", IsChecked = on.Contains(t.Id) && available };
-                    i.Click += async (_, _) =>
-                    {
-                        if (!available)
-                        {
-                            Messages.Show($"Downloading {t.Name}…");
-                            if (!await Quran.DownloadAsync(t.Id)) { Messages.Show("Couldn't download that translation. Check your connection.", true); return; }
-                        }
-                        var add = !available || i.IsChecked;
-                        Settings.Update(x =>
-                        {
-                            var list = x.SafeTranslations.Where(id => id != t.Id).ToList();
-                            if (add) list.Add(t.Id);
-                            return x with { Translations = list.ToArray() };
-                        });
-                        Nav.Refresh();
-                    };
-                    m.Items.Add(i);
-                }
-            }
-            m.Items.Add(new MenuFlyoutSeparator());
-            var none = new MenuFlyoutItem { Text = "Arabic only" };
-            none.Click += (_, _) => { Settings.Update(x => x with { Translations = [] }); Nav.Refresh(); };
-            m.Items.Add(none);
-        };
-        return m;
-    }
-
-    private CommandBarFlyout VerseMenu(Surah s, Verse v, IReadOnlyList<string> translations)
-    {
-        var f = new CommandBarFlyout();
         var reference = $"{s.NameSimple} {s.Id}:{v.Number}";
-        AppBarButton B(string label, string glyph, Action a)
+        void Add(string label, string glyph, Action a)
         {
-            var b = new AppBarButton { Label = label, Icon = new FontIcon { Glyph = glyph } };
-            ToolTipService.SetToolTip(b, label);
-            b.Click += (_, _) => { a(); f.Hide(); };
-            return b;
+            var i = new MenuFlyoutItem { Text = label, Icon = new FontIcon { Glyph = glyph } };
+            i.Click += (_, _) => a();
+            m.Items.Add(i);
         }
-        f.PrimaryCommands.Add(B("Play from here", Glyphs.Play, () => PlayFrom(v.Number)));
-        f.PrimaryCommands.Add(B("Copy", Glyphs.Copy, () => Copy(string.Join("\n\n", new[] { v.Arabic }.Concat(translations).Append($"— {reference}")))));
-        f.SecondaryCommands.Add(B("Copy Arabic only", Glyphs.Copy, () => Copy($"{v.Arabic}\n— {reference}")));
-        if (translations.Count > 0) f.SecondaryCommands.Add(B("Copy translation only", Glyphs.Copy, () => Copy($"{string.Join("\n\n", translations)}\n— {reference}")));
-        f.SecondaryCommands.Add(B("Copy reference", Glyphs.Copy, () => Copy(reference)));
-        return f;
+        Add("Play from this verse", Glyphs.Play, () => PlayFrom(v.Number));
+        m.Items.Add(new MenuFlyoutSeparator());
+        Add("Copy verse and translation", Glyphs.Copy, () => Copy(string.Join("\n\n", new[] { v.Arabic }.Concat(translations).Append($"— {reference}"))));
+        Add("Copy Arabic only", Glyphs.Copy, () => Copy($"{v.Arabic}\n— {reference}"));
+        if (translations.Count > 0) Add("Copy translation only", Glyphs.Copy, () => Copy($"{string.Join("\n\n", translations)}\n— {reference}"));
+        Add("Copy reference", Glyphs.Copy, () => Copy(reference));
+        return m;
     }
 
     private static void Copy(string text)
@@ -206,10 +223,11 @@ public sealed class ReaderView(int surah, int startVerse) : View
         var current = Player.Current;
         var rec = current is { } c && c.SurahId == surah ? Catalog.Recording(c.RecordingId) : Preferred(surah);
         if (rec == null) { Messages.Show("Reciters haven't loaded yet. Check your connection.", true); return; }
-        TimeSpan at = TimeSpan.Zero;
+        var at = TimeSpan.Zero;
         if (verse > 1)
         {
-            var timings = await Timings.TimingsAsync(rec.Id, surah);
+            IReadOnlyList<VerseTiming>? timings = null;
+            try { timings = await Timings.TimingsAsync(rec.Id, surah); } catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
             var start = timings?.FirstOrDefault(t => t.Verse == verse);
             if (start == null) Messages.Show("This recording has no verse timings, so it starts from the beginning.");
             else at = TimeSpan.FromMilliseconds(start.StartMs);

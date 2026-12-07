@@ -93,7 +93,18 @@ public abstract class View
     {
         var col = Ui.Col(0, children);
         col.Padding = Ui.Res<Thickness>("PagePadding");
+        col.Padding = new Thickness(col.Padding.Left, col.Padding.Top, col.Padding.Right, 150); // room for the floating mini-player
         return new ScrollViewer { Content = col, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    /// <summary>A centred, width-limited page for detail screens (Surah, reciter, reader, settings).</summary>
+    protected static ScrollViewer Narrow(double maxWidth, params UIElement?[] children)
+    {
+        var sv = Page(children);
+        var col = (StackPanel)sv.Content;
+        col.MaxWidth = maxWidth + col.Padding.Left + col.Padding.Right;
+        col.HorizontalAlignment = HorizontalAlignment.Center;
+        return sv;
     }
 
     public static View Create(Route r) => r.Kind switch
@@ -109,6 +120,8 @@ public abstract class View
         "playlist" => new PlaylistView((long)r.Arg!),
         "collection" => new CollectionView((string)r.Arg!),
         "search" => new SearchView((string)r.Arg!),
+        "player" => new NowPlayingView(),
+        "prayersettings" => new PrayerSettingsView(),
         _ => new HomeView(),
     };
 }

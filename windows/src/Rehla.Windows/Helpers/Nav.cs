@@ -10,7 +10,7 @@ public sealed record Route(string Kind, object? Arg = null)
 {
     public static Route Home => new("home");
     public static Route Explore(string tab = "surahs") => new("explore", tab);
-    public static Route Library(string tab = "favourites") => new("library", tab);
+    public static Route Library(string tab = "home") => new("library", tab);
     public static Route Prayer => new("prayer");
     public static Route Settings => new("settings");
     public static Route Surah(int id) => new("surah", id);

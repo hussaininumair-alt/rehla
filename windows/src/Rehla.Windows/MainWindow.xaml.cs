@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Rehla.Core;
 using Rehla.Windows.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Rehla.Windows.Helpers;
 using Rehla.Windows.Services;
 using static Rehla.Windows.Services.AppServices;
@@ -17,8 +18,9 @@ namespace Rehla.Windows;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly TintedMica? _mica;
     private readonly DispatcherQueueTimer _toastTimer;
+    private readonly List<(string Tag, Button Button, TextBlock Label)> _nav = [];
+    private bool _compact;
 
     public MainWindow()
     {
@@ -27,13 +29,17 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "rehla.ico"));
-        AppWindow.Resize(new global::Windows.Graphics.SizeInt32(1320, 860));
-        if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = 760; p.PreferredMinimumHeight = 560; }
+        AppWindow.Resize(new global::Windows.Graphics.SizeInt32(1360, 880));
+        if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = 720; p.PreferredMinimumHeight = 560; }
 
-        if (MicaController.IsSupported()) SystemBackdrop = _mica = new TintedMica();
-        else if (DesktopAcrylicController.IsSupported()) SystemBackdrop = new DesktopAcrylicBackdrop();
+        AddNav(NavItems, "home", "Home", Glyphs.Home, () => Nav.Top(Route.Home));
+        AddNav(NavItems, "explore", "Explore", Glyphs.Explore, () => Nav.Top(Route.Explore()));
+        AddNav(NavItems, "library", "Library", Glyphs.Library, () => Nav.Top(Route.Library()));
+        AddNav(NavItems, "prayer", "Prayer", Glyphs.Prayer, () => Nav.Top(Route.Prayer));
+        AddNav(NavItems, "reader", "Read", Glyphs.Read, () => Nav.Top(Route.Reader(Settings.Value.LastSurah ?? 1, Settings.Value.LastVerse)));
+        AddNav(NavFooter, "settings", "Settings", Glyphs.Settings, () => Nav.Top(Route.Settings));
 
-        PlayerHost.Child = new PlayerBar();
+        PlayerHost.Child = new MiniPlayer();
         _toastTimer = DispatcherQueue.CreateTimer();
         _toastTimer.Interval = TimeSpan.FromSeconds(3.5);
         _toastTimer.IsRepeating = false;
@@ -49,9 +55,31 @@ public sealed partial class MainWindow : Window
         Nav.Navigated += OnNavigated;
         ContentFrame.Navigated += (_, _) => AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         RootGrid.ActualThemeChanged += (_, _) => ApplyChrome();
+        RootGrid.SizeChanged += (_, e) => SetCompact(e.NewSize.Width < 980);
         ApplyTheme(Settings.Value.Theme);
         Closed += (_, _) => PrayerNotifier.Stop();
         Nav.Top(Route.Home);
+    }
+
+    private void AddNav(Panel host, string tag, string label, string glyph, Action go)
+    {
+        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 15 };
+        var b = new Button { Style = Ui.S("NavItem"), Content = Ui.Row(16, Ui.Icon(glyph, 18), text) };
+        ToolTipService.SetToolTip(b, label);
+        Ui.AutomationProperties(b, label);
+        b.Click += (_, _) => go();
+        host.Children.Add(b);
+        _nav.Add((tag, b, text));
+    }
+
+    /// <summary>Narrow windows get an icon-only rail, like a tablet.</summary>
+    private void SetCompact(bool compact)
+    {
+        if (compact == _compact) return;
+        _compact = compact;
+        SidebarColumn.Width = new GridLength(compact ? 84 : 248);
+        Wordmark.Children[1].Visibility = SearchBox.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var (_, _, label) in _nav) label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public void ApplyTheme(ThemeMode mode)
@@ -60,17 +88,16 @@ public sealed partial class MainWindow : Window
         ApplyChrome();
     }
 
-    /// <summary>Caption buttons and the Mica tint follow the app's theme rather than the system's.</summary>
+    /// <summary>Caption buttons follow the app's theme rather than the system's.</summary>
     private void ApplyChrome()
     {
         var dark = RootGrid.ActualTheme == ElementTheme.Dark;
         var tb = AppWindow.TitleBar;
         tb.ButtonBackgroundColor = Colors.Transparent;
         tb.ButtonInactiveBackgroundColor = Colors.Transparent;
-        tb.ButtonForegroundColor = dark ? Colors.White : Colors.Black;
-        tb.ButtonHoverBackgroundColor = dark ? global::Windows.UI.Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF) : global::Windows.UI.Color.FromArgb(0x14, 0, 0, 0);
+        tb.ButtonForegroundColor = dark ? global::Windows.UI.Color.FromArgb(255, 0xFC, 0xE7, 0xEE) : global::Windows.UI.Color.FromArgb(255, 0x2A, 0x0F, 0x24);
+        tb.ButtonHoverBackgroundColor = dark ? global::Windows.UI.Color.FromArgb(0x30, 0xF4, 0x8F, 0xB1) : global::Windows.UI.Color.FromArgb(0x18, 0x4A, 0x1D, 0x3F);
         tb.ButtonHoverForegroundColor = tb.ButtonForegroundColor;
-        _mica?.SetDark(dark);
         Nav.Refresh();
     }
 
@@ -78,30 +105,21 @@ public sealed partial class MainWindow : Window
     {
         var tag = r.Kind switch
         {
-            "home" => "home", "explore" or "collection" => "explore", "reader" => "reader", "library" or "playlist" => "library",
-            "prayer" => "prayer", "settings" or "credits" => "settings", _ => null,
+            "home" => "home", "explore" or "collection" or "search" => "explore", "reader" => "reader", "library" or "playlist" => "library",
+            "prayer" or "prayersettings" => "prayer", "settings" or "credits" => "settings", _ => null,
         };
-        if (tag == "settings") NavView.SelectedItem = NavView.SettingsItem;
-        else NavView.SelectedItem = NavView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string)i.Tag == tag);
-    }
-
-    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
-    {
-        if (args.IsSettingsInvoked) { Nav.Top(Route.Settings); return; }
-        Nav.Top((args.InvokedItemContainer?.Tag as string) switch
-        {
-            "explore" => Route.Explore(),
-            "reader" => Route.Reader(Settings.Value.LastSurah ?? 1, Settings.Value.LastVerse),
-            "library" => Route.Library(),
-            "prayer" => Route.Prayer,
-            _ => Route.Home,
-        });
+        foreach (var (t, b, _) in _nav) b.Style = Ui.S(t == tag ? "NavItemSelected" : "NavItem");
+        PlayerHost.Visibility = r.Kind == "player" ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnBackRequested(TitleBar sender, object args) => Nav.Back();
-    private void OnPaneToggleRequested(TitleBar sender, object args) => NavView.IsPaneOpen = !NavView.IsPaneOpen;
     private void OnAltLeft(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) { Nav.Back(); args.Handled = true; }
-    private void OnFocusSearch(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) { SearchBox.Focus(FocusState.Keyboard); args.Handled = true; }
+    private void OnFocusSearch(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (_compact) Nav.Top(Route.Explore("surahs"));
+        else SearchBox.Focus(FocusState.Keyboard);
+        args.Handled = true;
+    }
 
     // ---- Search ----
 
@@ -134,37 +152,3 @@ public sealed partial class MainWindow : Window
     }
 }
 
-/// <summary>Mica tinted with Rehla's plum (dark) or blush (light). Setting a tint stops Mica following the theme itself, so the window tells it.</summary>
-public sealed class TintedMica : SystemBackdrop
-{
-    private MicaController? _controller;
-    private bool _dark = true;
-
-    public void SetDark(bool dark) { _dark = dark; Apply(); }
-
-    private void Apply()
-    {
-        if (_controller == null) return;
-        _controller.TintColor = _dark ? global::Windows.UI.Color.FromArgb(255, 0x24, 0x0E, 0x1F) : global::Windows.UI.Color.FromArgb(255, 0xFB, 0xF0, 0xF4);
-        _controller.TintOpacity = _dark ? 0.72f : 0.6f;
-        _controller.LuminosityOpacity = _dark ? 0.9f : 0.85f;
-        _controller.FallbackColor = _dark ? global::Windows.UI.Color.FromArgb(255, 0x17, 0x0A, 0x14) : global::Windows.UI.Color.FromArgb(255, 0xFB, 0xF3, 0xF6);
-    }
-
-    protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
-    {
-        base.OnTargetConnected(connectedTarget, xamlRoot);
-        _controller = new MicaController { Kind = MicaKind.Base };
-        _controller.SetSystemBackdropConfiguration(GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot));
-        _controller.AddSystemBackdropTarget(connectedTarget);
-        Apply();
-    }
-
-    protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
-    {
-        base.OnTargetDisconnected(disconnectedTarget);
-        _controller?.RemoveSystemBackdropTarget(disconnectedTarget);
-        _controller?.Dispose();
-        _controller = null;
-    }
-}

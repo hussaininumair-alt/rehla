@@ -4,11 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Rehla">
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" Background="{ThemeResource RehlaPageBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearch" />
@@ -17,69 +16,55 @@
 
         <TitleBar
             x:Name="AppTitleBar"
-            Title="Rehla"
             IsBackButtonVisible="True"
-            IsPaneToggleButtonVisible="True"
-            BackRequested="OnBackRequested"
-            PaneToggleRequested="OnPaneToggleRequested">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/rehla-256.png" />
-            </TitleBar.IconSource>
-            <TitleBar.Content>
-            <AutoSuggestBox
-                x:Name="SearchBox"
-                MinWidth="320"
-                MaxWidth="520"
-                VerticalAlignment="Center"
-                PlaceholderText="Search Surahs and reciters"
-                QueryIcon="Find"
-                UpdateTextOnSelect="False"
-                TextChanged="OnSearchTextChanged"
-                SuggestionChosen="OnSuggestionChosen"
-                QuerySubmitted="OnQuerySubmitted" />
-            </TitleBar.Content>
-        </TitleBar>
-
-        <NavigationView
-            x:Name="NavView"
-            Grid.Row="1"
-            IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"
-            PaneDisplayMode="Auto"
-            OpenPaneLength="240"
-            IsSettingsVisible="True"
-            ItemInvoked="OnNavItemInvoked">
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Home" Tag="home">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Explore" Tag="explore">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B3;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Read" Tag="reader">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE736;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Library" Tag="library">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Prayer times" Tag="prayer">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE916;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.MenuItems>
+            BackRequested="OnBackRequested" />
 
-            <Grid>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SidebarColumn" Width="248" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar: the mobile bottom navigation, stood up on the left. -->
+            <Grid x:Name="Sidebar" Padding="16,0,12,20" RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="Wordmark" Orientation="Horizontal" Spacing="12" Margin="10,0,0,18">
+                    <Image Source="ms-appx:///Assets/rehla-256.png" Width="34" Height="34" />
+                    <TextBlock Text="Rehla" Style="{StaticResource HeadlineText}" FontSize="24" VerticalAlignment="Center" />
+                </StackPanel>
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    Grid.Row="1"
+                    Margin="0,0,0,14"
+                    PlaceholderText="Find a Surah or reciter"
+                    QueryIcon="Find"
+                    UpdateTextOnSelect="False"
+                    TextChanged="OnSearchTextChanged"
+                    SuggestionChosen="OnSuggestionChosen"
+                    QuerySubmitted="OnQuerySubmitted" />
+                <StackPanel x:Name="NavItems" Grid.Row="2" Spacing="4" />
+                <StackPanel x:Name="NavFooter" Grid.Row="4" Spacing="4" />
+            </Grid>
+
+            <Grid Grid.Column="1">
                 <Frame x:Name="ContentFrame" />
+                <Border x:Name="PlayerHost" VerticalAlignment="Bottom" Margin="20,0,28,20" />
                 <InfoBar
                     x:Name="Toast"
                     MaxWidth="420"
-                    Margin="24"
+                    Margin="24,24,28,120"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
                     IsClosable="True"
                     IsOpen="False" />
             </Grid>
-        </NavigationView>
-
-        <Border x:Name="PlayerHost" Grid.Row="2" />
+        </Grid>
     </Grid>
 </Window>

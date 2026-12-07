@@ -133,5 +133,5 @@ public static class Glyphs
         Sleep = "", Home = "", Explore = "", Library = "", Prayer = "", Search = "", More = "",
         Copy = "", TextSize = "", Globe = "", Location = "", Bell = "", Ringer = "", Pin = "", Edit = "",
         Clock = "", Up = "", DownArrow = "", Refresh = "", Folder = "", Close = "", Back = "", Forward = "",
-        Check = "", Pause2 = "", Error = "", History = "", Settings = "", Translate = "", Follow = "";
+        Check = "", Pause2 = "", Error = "", History = "", Settings = "", MoreVertical = "", Chevron = "", Rewind = "", FastForward = "", Sliders = "", Headphones = "", ChevronDown = "", Translate = "", Follow = "";
 }
