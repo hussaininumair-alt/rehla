@@ -12,6 +12,8 @@
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, self-contained: runs from a folder, no installer or certificate needed. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Generates Rehla.pri (compiled XAML and resources); unpackaged publishes omit it otherwise. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <Nullable>enable</Nullable>

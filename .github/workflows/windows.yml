@@ -42,6 +42,21 @@ jobs:
           -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }}
           -p:PublishReadyToRun=true -o out/Rehla
 
+      - name: Smoke test (launch the app)
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          if (!(Test-Path out/Rehla/Rehla.pri)) { Write-Error "Rehla.pri missing from the publish output"; exit 1 }
+          $env:REHLA_SMOKE_TEST = "1"
+          $log = "$env:LOCALAPPDATA\Rehla\crash.log"
+          $p = Start-Process out/Rehla/Rehla.exe -PassThru
+          Start-Sleep -Seconds 25
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.HasExited) { Write-Error "Rehla exited during startup (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          if (Test-Path $log) { Write-Error "Rehla logged an error during startup"; exit 1 }
+          Write-Host "Rehla started and stayed running."
+
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path out/Rehla -DestinationPath Rehla-windows-${{ matrix.platform }}.zip
