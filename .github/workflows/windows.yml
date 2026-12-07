@@ -57,14 +57,38 @@ jobs:
           if (Test-Path $log) { Write-Error "Rehla logged an error during startup"; exit 1 }
           Write-Host "Rehla started and stayed running."
 
-      - name: Zip
+      - name: Build installer
         shell: pwsh
-        run: Compress-Archive -Path out/Rehla -DestinationPath Rehla-windows-${{ matrix.platform }}.zip
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVersion=0.1.${{ github.run_number }}" "/DArch=${{ matrix.platform }}" "/DSourceDir=$PWD\out\Rehla" windows/installer/Rehla.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
+
+      - name: Installer test (install, launch, uninstall)
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/Rehla-Setup-x64.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Write-Error "Installer failed ($($p.ExitCode))"; exit 1 }
+          $exe = "$env:LOCALAPPDATA\Programs\Rehla\Rehla.exe"
+          if (!(Test-Path $exe)) { Write-Error "Rehla.exe not installed"; exit 1 }
+          Remove-Item "$env:LOCALAPPDATA\Rehla\crash.log" -ErrorAction SilentlyContinue
+          $env:REHLA_SMOKE_TEST = "1"
+          $app = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($app.HasExited) { Write-Error "Installed Rehla exited during startup"; exit 1 }
+          Stop-Process -Id $app.Id -Force
+          Start-Sleep -Seconds 2
+          $u = Start-Process "$env:LOCALAPPDATA\Programs\Rehla\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -PassThru -Wait
+          if ($u.ExitCode -ne 0) { Write-Error "Uninstaller failed"; exit 1 }
+          Write-Host "Installed, launched and uninstalled cleanly."
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Rehla-windows-${{ matrix.platform }}
-          path: Rehla-windows-${{ matrix.platform }}.zip
+          name: Rehla-Setup-${{ matrix.platform }}
+          path: dist/Rehla-Setup-${{ matrix.platform }}.exe
 
   release:
     needs: build
@@ -78,7 +102,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "windows-${{ github.run_number }}" Rehla-windows-*.zip
+          gh release create "windows-${{ github.run_number }}" Rehla-Setup-*.exe
           --repo "${{ github.repository }}" --prerelease
           --title "Rehla for Windows (build ${{ github.run_number }})"
-          --notes "Unzip, open the Rehla folder and run Rehla.exe. Windows 10 (1809) or later; Windows 11 recommended. Choose x64 for most PCs, ARM64 for Snapdragon PCs."
+          --notes "Download Rehla-Setup-x64.exe (most PCs) or Rehla-Setup-ARM64.exe (Snapdragon PCs) and run it. No admin rights needed. Windows 10 (1809) or later."
