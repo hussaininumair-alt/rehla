@@ -457,4 +457,27 @@
         <item>ذو القعدة</item>
         <item>ذو الحجة</item>
     </string-array>
+
+    <!-- Android TV -->
+    <string name="tv_play">تشغيل</string>
+    <string name="tv_play_all">تشغيل الكل</string>
+    <string name="tv_surah_of_the_day">سورة اليوم</string>
+    <string name="tv_continue_listening">متابعة الاستماع</string>
+    <string name="tv_recently_played">استمعت إليه مؤخرًا</string>
+    <string name="tv_all_surahs">كل السور</string>
+    <string name="tv_all_reciters">كل القرّاء</string>
+    <string name="tv_settings">الإعدادات</string>
+    <string name="tv_nothing_playing">لا يوجد ما يُشغَّل بعد</string>
+    <string name="tv_up_next">التالي</string>
+    <string name="tv_reciters_for_surah">قرّاء هذه السورة</string>
+    <string name="tv_back_10">رجوع ١٠ ثوانٍ</string>
+    <string name="tv_forward_10">تقديم ١٠ ثوانٍ</string>
+    <string name="tv_previous">السابق</string>
+    <string name="tv_next">التالي</string>
+    <string name="tv_play_pause">تشغيل أو إيقاف مؤقت</string>
+    <string name="tv_favourite">المفضلة</string>
+    <string name="tv_short_surahs">قصار السور</string>
+    <string name="tv_open_surah">فتح السورة</string>
+    <string name="tv_change_city">تغيير المدينة</string>
+    <string name="tv_loading">جارٍ تحميل القرّاء…</string>
 </resources>

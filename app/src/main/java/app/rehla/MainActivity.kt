@@ -30,6 +30,9 @@ import app.rehla.ui.AppViewModel
 import app.rehla.ui.LocalApp
 import app.rehla.ui.nav.RehlaRoot
 import app.rehla.ui.onboarding.OnboardingScreen
+import app.rehla.ui.tv.TvRoot
+import app.rehla.ui.tv.isTelevision
+import androidx.compose.runtime.LaunchedEffect
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -46,11 +49,14 @@ class MainActivity : AppCompatActivity() {
         // Keep the splash until preferences are read, so onboarding never flashes for returning users.
         splash.setKeepOnScreenCondition { app.settings.value == null }
         destination = intent?.getStringExtra(EXTRA_DESTINATION)
+        val tv = isTelevision(this)
 
         setContent {
             val settings by app.settings.collectAsState()
             val s = settings ?: return@setContent
-            val dark = when (s.theme) { ThemeMode.System -> isSystemInDarkTheme(); ThemeMode.Dark -> true; ThemeMode.Light -> false }
+            // TV rooms are usually dim; the TV app always uses the dark theme.
+            val theme = if (tv) ThemeMode.Dark else s.theme
+            val dark = when (theme) { ThemeMode.System -> isSystemInDarkTheme(); ThemeMode.Dark -> true; ThemeMode.Light -> false }
             DisposableEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -59,11 +65,15 @@ class MainActivity : AppCompatActivity() {
             }
             val arabicUi = LocalConfiguration.current.locales[0].language == "ar"
             val scope = rememberCoroutineScope()
-            RehlaTheme(themeMode = s.theme, arabicUi = arabicUi) {
+            RehlaTheme(themeMode = theme, arabicUi = arabicUi) {
                 CompositionLocalProvider(LocalApp provides app) {
                     // Surface (not Box) so every Text inherits onBackground as its content colour.
                     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        if (!s.onboardingDone) {
+                        if (tv) {
+                            // Onboarding is phone-shaped (location, notifications); on TV everything it sets is reachable from Settings.
+                            LaunchedEffect(Unit) { if (!s.onboardingDone) settingsRepo.setOnboardingDone() }
+                            TvRoot()
+                        } else if (!s.onboardingDone) {
                             OnboardingScreen(onFinished = { scope.launch { settingsRepo.setOnboardingDone() } })
                         } else {
                             RehlaRoot(destination, onDestinationHandled = { destination = null })
