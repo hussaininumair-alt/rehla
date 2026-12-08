@@ -57,6 +57,27 @@ jobs:
           if (Test-Path $log) { Write-Error "Rehla logged an error during startup"; exit 1 }
           Write-Host "Rehla started and stayed running."
 
+      - name: Screenshots (tour of every page)
+        if: matrix.platform == 'x64'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = "$PWD\screens"
+          Remove-Item "$env:LOCALAPPDATA\Rehla\crash.log" -ErrorAction SilentlyContinue
+          $env:REHLA_SMOKE_TEST = "1"
+          $env:REHLA_SCREENSHOTS = $dir
+          $p = Start-Process out/Rehla/Rehla.exe -PassThru
+          if (!$p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          if (Test-Path "$env:LOCALAPPDATA\Rehla\crash.log") { Get-Content "$env:LOCALAPPDATA\Rehla\crash.log" }
+          Get-ChildItem $dir
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'x64'
+        continue-on-error: true
+        with:
+          name: Rehla-windows-screenshots
+          path: screens/*.png
+
       - name: Build installer
         shell: pwsh
         run: |

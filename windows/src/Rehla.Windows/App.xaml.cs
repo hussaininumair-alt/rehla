@@ -26,8 +26,14 @@ public partial class App : Application
         {
             var ui = DispatcherQueue.GetForCurrentThread();
             AppServices.Init(ui);
+            if (ScreenshotTour.Folder != null) ScreenshotTour.SeedSampleLibrary();
             Window = new MainWindow();
             Window.Activate();
+            if (ScreenshotTour.Folder != null)
+            {
+                Window.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(1440, 900));
+                _ = ScreenshotTour.RunAsync(Window);
+            }
             PrayerNotifier.Start(ui);
         }
         catch (Exception e) { Fatal(e); }
