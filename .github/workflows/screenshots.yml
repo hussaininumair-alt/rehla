@@ -1,0 +1,41 @@
+name: Publish screenshots
+
+# Copies the screenshot artifact of an earlier run into a GitHub release,
+# so the images can be downloaded as release files.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID of the run that made the screenshots"
+        required: true
+      artifact:
+        description: "Artifact name (Rehla-iphone-screenshots or Rehla-windows-screenshots)"
+        required: true
+      tag:
+        description: "Release tag to create, e.g. screens-iphone-1"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: shots
+      - name: Zip and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la shots
+          (cd shots && zip -q "../${{ inputs.artifact }}.zip" *.png)
+          gh release create "${{ inputs.tag }}" "${{ inputs.artifact }}.zip" shots/*.png \
+            --repo "${{ github.repository }}" --prerelease \
+            --title "Screenshots (${{ inputs.artifact }}, run ${{ inputs.run_id }})" \
+            --notes "Screenshots copied from workflow run ${{ inputs.run_id }}."
