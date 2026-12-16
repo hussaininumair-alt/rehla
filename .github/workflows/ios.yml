@@ -1,0 +1,64 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tool versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Compile for iPhone (Simulator)
+        run: xcodebuild -scheme Rehla -destination 'generic/platform=iOS Simulator' -skipPackagePluginValidation build | tail -n 40
+
+      - name: Install xtool
+        run: brew install xtool-org/tap/xtool
+
+      - name: Build the app with xtool
+        run: |
+          xtool dev build --triple arm64-apple-ios-simulator
+          ls -la xtool
+
+      - name: Run in the iPhone Simulator and take screenshots
+        run: |
+          set -x
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]
+          c=c or [x for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')]
+          print(c[-1]['udid'])")
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$DEVICE" xtool/Rehla.app
+          mkdir -p shots
+          for mode in dark light; do
+            xcrun simctl ui "$DEVICE" appearance $mode
+            xcrun simctl terminate "$DEVICE" app.rehla.ios || true
+            xcrun simctl launch "$DEVICE" app.rehla.ios
+            sleep 20
+            xcrun simctl io "$DEVICE" screenshot "shots/iphone_phase0_$mode.png"
+          done
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Rehla-iphone-screenshots
+          path: ios/shots/*.png
+          if-no-files-found: ignore
